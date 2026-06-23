@@ -1,0 +1,1743 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Submarines Once — TMA Conn</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Special+Elite&display=swap');
+:root{--green:#1aff9a;--green-d:#0d6a48;--green-dd:#0a3a28;--amber:#e0a838;--red:#e8443a;
+ --own:#4ad0ff;--sol:#ffd24a;--bg:#04100b;--panel:#081712;--steel:#1a2a24;--steel2:#243832;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{background:var(--bg);font-family:'Share Tech Mono',monospace;color:#bfe8d4;overflow:hidden;}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;}
+/* top: map full width */
+.upper{flex:1;display:flex;min-height:0;}
+.mapzone{flex:1;position:relative;background:radial-gradient(ellipse at center,#0a2418,#040d09);min-width:0;}
+#scope{width:100%;height:100%;display:block;cursor:grab;touch-action:none;}
+#scope.grabbing{cursor:grabbing;}
+/* two stacked horizontal waterfalls */
+.sonarbank{height:236px;display:flex;flex-direction:column;background:#020a06;border-top:2px solid var(--green-d);}
+.wf{flex:1;position:relative;border-bottom:1px solid var(--green-dd);min-height:0;}
+.wf:last-child{border-bottom:none;}
+.wf-hdr{position:absolute;top:0;left:0;right:0;height:18px;display:flex;justify-content:space-between;align-items:center;
+ padding:0 10px;font-size:9px;letter-spacing:2px;color:var(--green);background:rgba(2,10,6,0.7);z-index:2;}
+.wf-hdr .warn{color:var(--red);font-weight:bold;}
+.wf canvas{width:100%;height:100%;display:block;}
+/* map overlays */
+.toast{position:absolute;top:14px;left:14px;background:rgba(6,20,14,0.9);border:1px solid var(--green-d);
+ border-radius:16px;padding:6px 16px;font-size:12px;z-index:6;letter-spacing:1px;max-width:60%;}
+.toast b{color:var(--green);}
+.mapbtns{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:6;}
+.mapbtns button{width:34px;height:34px;border:1px solid var(--green-d);background:rgba(8,23,18,0.9);color:var(--green);
+ border-radius:6px;cursor:pointer;font-size:16px;}
+.legend{position:absolute;bottom:10px;left:10px;font-size:10px;line-height:1.6;background:rgba(6,20,14,0.82);
+ border:1px solid var(--green-dd);border-radius:7px;padding:7px 10px;z-index:5;}
+.legend .row{display:flex;align-items:center;gap:7px;}.legend .sw{width:16px;height:3px;border-radius:2px;}
+/* lower: control deck */
+.deck{height:212px;background:linear-gradient(180deg,#0c1a14,#060f0b);border-top:3px solid var(--green-d);
+ display:flex;align-items:stretch;padding:12px 16px;gap:14px;overflow-x:auto;}
+.console{background:linear-gradient(180deg,#10211a,#0a1610);border:1px solid var(--steel2);border-radius:10px;
+ padding:10px 14px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:140px;box-shadow:inset 0 1px 0 #ffffff0a;}
+.console .cap{font-size:10px;letter-spacing:2px;color:#6a9a80;}
+.console .big{font-size:22px;color:var(--green);font-weight:bold;letter-spacing:1px;}
+/* rotary dial */
+.dial{width:96px;height:96px;position:relative;cursor:grab;touch-action:none;}
+.dial svg{width:100%;height:100%;}
+.dial.grab{cursor:grabbing;}
+.dialval{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;}
+.dialval .v{font-size:20px;color:var(--green);font-weight:bold;}
+.dialval .u{font-size:9px;color:#6a9a80;}
+/* rudder lever */
+.rudder{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:150px;}
+.rudder-track{width:130px;height:54px;background:#0a1610;border:1px solid var(--steel2);border-radius:27px;display:flex;position:relative;}
+.rudder-seg{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:1px;color:#5a7a6a;cursor:pointer;z-index:2;user-select:none;}
+.rudder-knob{position:absolute;top:3px;height:48px;width:44px;background:linear-gradient(180deg,#2a4a3a,#16302420);
+ border:1px solid var(--green-d);border-radius:24px;transition:left .18s cubic-bezier(.2,.8,.2,1);z-index:1;
+ box-shadow:0 2px 6px #0008;}
+.rudder.left .rudder-knob{left:3px;}.rudder.mid .rudder-knob{left:43px;}.rudder.right .rudder-knob{left:83px;}
+.rudder.left .seg-l,.rudder.mid .seg-m,.rudder.right .seg-r{color:var(--green);font-weight:bold;}
+.rudder .hint{font-size:9px;color:#5a7a6a;letter-spacing:1px;}
+/* action buttons */
+.actions{display:flex;flex-direction:column;gap:8px;min-width:150px;justify-content:center;}
+.btn{padding:11px;border:1px solid var(--green-d);border-radius:7px;cursor:pointer;background:linear-gradient(180deg,#0e2a1e,#0a1d15);
+ color:var(--green);font-family:'Share Tech Mono',monospace;font-size:13px;letter-spacing:1px;transition:all .1s;}
+.btn:hover{border-color:var(--green);background:linear-gradient(180deg,#123626,#0c241a);}
+.btn:active{transform:translateY(1px);}
+.btn.big{font-size:15px;padding:14px;}
+.btn.amber{color:var(--amber);border-color:#6a5018;}
+.btn.fire{color:#fff;border-color:var(--red);background:linear-gradient(180deg,#3a1410,#220a08);}
+.btn.fire:hover{background:linear-gradient(180deg,#5a1e16,#30100c);}
+/* solution console */
+.solution{background:linear-gradient(180deg,#1a1808,#100d05);border:1px solid #4a3a12;border-radius:10px;padding:10px 14px;
+ display:flex;flex-direction:column;gap:6px;min-width:230px;}
+.solution .sh{font-size:10px;letter-spacing:2px;color:var(--sol);}
+.solrow{display:flex;align-items:center;gap:8px;font-size:11px;}
+.solrow label{width:54px;color:#b8a060;}
+.solrow input[type=range]{flex:1;-webkit-appearance:none;height:4px;border-radius:2px;background:#3a2f10;outline:none;}
+.solrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--sol);cursor:pointer;}
+.solrow .sv{width:62px;text-align:right;color:var(--sol);font-weight:bold;}
+.matchbar{height:8px;background:#0a1610;border:1px solid var(--steel2);border-radius:4px;overflow:hidden;margin-top:2px;}
+.matchbar>div{height:100%;transition:width .2s,background .2s;}
+.matchlabel{text-align:center;font-size:11px;margin-top:2px;}
+/* clock console */
+.clockc{min-width:120px;}
+.clockc .big{font-size:26px;}
+.combatc{min-width:160px;justify-content:flex-start;gap:4px;}
+.wpnrow{display:flex;justify-content:space-between;width:100%;font-size:11px;color:#9fc8b0;}
+.wpnrow b{color:var(--green);}
+.combatc b{color:var(--green);}
+.brgfire{display:flex;gap:5px;width:100%;align-items:center;}
+.brgfire input{width:48px;background:#0a1610;border:1px solid var(--steel2);color:var(--green);
+ font-family:'Share Tech Mono',monospace;font-size:13px;padding:5px;border-radius:5px;text-align:center;}
+.alert{position:absolute;top:54px;left:50%;transform:translateX(-50%) translateY(-10px);opacity:0;pointer-events:none;
+ padding:9px 22px;border-radius:8px;font-size:14px;letter-spacing:1px;font-weight:bold;z-index:8;transition:all .25s;white-space:nowrap;}
+.alert.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.alert.torp{background:rgba(60,10,8,0.95);border:2px solid var(--red);color:#ff9a8a;box-shadow:0 0 24px rgba(232,68,58,0.5);animation:alertpulse .6s infinite;}
+.alert.sub{background:rgba(8,30,20,0.95);border:2px solid var(--green);color:var(--green);box-shadow:0 0 20px rgba(26,255,154,0.4);}
+@keyframes alertpulse{50%{box-shadow:0 0 36px rgba(232,68,58,0.8);}}
+.difficulty{display:flex;gap:8px;justify-content:center;margin:14px 0 6px;}
+.difficulty .d{padding:9px 18px;border:2px solid var(--steel2);border-radius:8px;cursor:pointer;color:#7aa890;font-size:13px;letter-spacing:1px;}
+.difficulty .d.sel{border-color:var(--green);color:var(--green);}
+/* modals */
+.modal{position:fixed;inset:0;background:rgba(3,10,7,0.93);display:flex;align-items:center;justify-content:center;z-index:100;}
+.modal.hidden{display:none;}
+.card{background:linear-gradient(180deg,#0c2418,#06120d);border:2px solid var(--green-d);border-radius:14px;padding:30px 36px;max-width:580px;text-align:center;}
+.card h1{font-family:'Special Elite',cursive;font-size:32px;letter-spacing:5px;color:var(--green);margin-bottom:6px;}
+.card .s{font-size:11px;letter-spacing:4px;color:#5a8a72;margin-bottom:18px;}
+.card p{font-size:14px;line-height:1.7;color:#a8d0ba;margin-bottom:12px;}
+.card p b{color:var(--green);}
+.card .go{margin-top:12px;font-family:'Special Elite',cursive;font-size:18px;letter-spacing:3px;padding:13px 42px;cursor:pointer;
+ border:2px solid var(--green);border-radius:9px;background:linear-gradient(180deg,#1aff9a,#0d9a5a);color:#04140c;}
+.card .go:active{transform:translateY(2px);}
+/* ===== new controls ===== */
+.bells{display:flex;flex-direction:column;gap:2px;width:118px;}
+.bell{display:flex;justify-content:space-between;align-items:center;padding:3px 9px;border:1px solid var(--steel2);
+ border-radius:4px;cursor:pointer;background:#0a1610;transition:all .1s;}
+.bell b{font-size:11px;letter-spacing:1px;color:#9fc8b0;}
+.bell span{font-size:9px;color:#6a9a80;}
+.bell:hover{border-color:var(--green-d);}
+.bell.sel{border-color:var(--green);background:#0e2a1e;}
+.bell.sel b{color:var(--green);}.bell.sel span{color:var(--green);}
+.step-toggle{display:flex;gap:3px;margin-top:4px;}
+.step-toggle .stp{width:22px;height:20px;display:flex;align-items:center;justify-content:center;font-size:10px;
+ border:1px solid var(--steel2);border-radius:4px;cursor:pointer;color:#6a9a80;}
+.step-toggle .stp.sel{border-color:var(--green);color:var(--green);background:#0e2a1e;}
+.rmode{display:flex;gap:4px;margin-top:5px;}
+.rmode .rm{font-size:9px;padding:3px 8px;border:1px solid var(--steel2);border-radius:4px;cursor:pointer;color:#6a9a80;letter-spacing:1px;}
+.rmode .rm.sel{border-color:var(--amber);color:var(--amber);}
+.sh-row{display:flex;justify-content:space-between;align-items:center;}
+.mode-toggle,.boatsel,.missionsel{display:flex;}
+.mode-toggle .mt{font-size:9px;padding:3px 8px;border:1px solid var(--steel2);cursor:pointer;color:#6a9a80;letter-spacing:1px;}
+.mode-toggle .mt:first-child{border-radius:4px 0 0 4px;}.mode-toggle .mt:last-child{border-radius:0 4px 4px 0;}
+.mode-toggle .mt.sel{border-color:var(--sol);color:var(--sol);background:#1a1808;}
+.combatc .armed{border-color:var(--red)!important;color:#fff!important;background:linear-gradient(180deg,#3a1410,#220a08)!important;animation:alertpulse .8s infinite;}
+/* title selectors */
+.card.wide{max-width:680px;}
+.selgrid{display:flex;gap:18px;margin:14px 0;text-align:left;}
+.selcol{flex:1;}
+.sellabel{font-size:10px;letter-spacing:3px;color:#5a8a72;margin-bottom:6px;}
+.boatsel,.missionsel{flex-direction:column;gap:5px;}
+.bo,.mo{border:1.5px solid var(--steel2);border-radius:7px;padding:7px 10px;cursor:pointer;transition:all .12s;}
+.bo b,.mo b{display:block;font-size:13px;color:#bfe8d4;letter-spacing:1px;}
+.bo span,.mo span{font-size:10px;color:#6a9a80;}
+.bo.sel,.mo.sel{border-color:var(--green);background:#0c2218;}
+.bo.sel b,.mo.sel b{color:var(--green);}
+/* intro scene */
+#intro{background:rgba(2,8,5,0.97);}
+.intro-msg{background:#06120c;border:1px solid var(--green-d);border-radius:8px;padding:0;max-width:640px;width:90%;
+ box-shadow:0 0 50px rgba(26,255,154,0.12);overflow:hidden;}
+.intro-head{background:#0c2418;border-bottom:1px solid var(--green-d);padding:10px 18px;font-size:13px;letter-spacing:4px;color:var(--green);}
+.intro-body{font-family:'Share Tech Mono',monospace;font-size:15px;line-height:1.9;color:#bfe8d4;padding:20px 24px;
+ min-height:180px;white-space:pre-wrap;margin:0;}
+.intro-msg .go{margin:0 24px 20px;}
+.intro-body .cursor{animation:blink 1s steps(1) infinite;}
+@keyframes blink{50%{opacity:0;}}
+/* ===== PERISCOPE minigame ===== */
+.scope{position:fixed;inset:0;z-index:250;background:#000;display:flex;align-items:center;justify-content:center;}
+.scope.hidden{display:none;}
+#scopeCanvas{width:100%;height:100%;display:block;cursor:ew-resize;touch-action:none;}
+.scope-hud{position:absolute;top:24px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;z-index:3;}
+.scope-brg{font-family:'Share Tech Mono',monospace;font-size:26px;color:#7dff7d;letter-spacing:3px;text-shadow:0 0 12px rgba(80,255,80,0.6);}
+.scope-info{font-size:12px;color:#5a9a6a;letter-spacing:2px;margin-top:4px;}
+.scope-marks{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3;}
+.scope-marks .mk{font-family:'Share Tech Mono',monospace;font-size:11px;color:#7dff7d;border:1px solid #2a6a3a;border-radius:4px;padding:2px 8px;background:rgba(0,20,0,0.5);}
+.scope-controls{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);display:flex;gap:12px;z-index:3;}
+.aar{position:fixed;inset:0;z-index:300;background:#14110a;display:flex;flex-direction:column;
+ font-family:'Special Elite',cursive;overflow:hidden;}
+.aar.hidden{display:none;}
+#aarCanvas{position:absolute;inset:0;width:100%;height:100%;}
+.aar-frame{position:absolute;inset:18px;border:6px solid #c9a132;border-radius:4px;pointer-events:none;
+ box-shadow:inset 0 0 0 2px #14110a, inset 0 0 60px rgba(0,0,0,0.6), 0 0 0 2px #8a6a18;z-index:3;}
+.aar-frame:before{content:'';position:absolute;inset:6px;border:1px solid rgba(201,161,50,0.4);}
+.aar-title{position:absolute;top:46px;left:50%;transform:translateX(-50%);text-align:center;z-index:4;pointer-events:none;
+ transition:opacity .6s;}
+.aar-banner{font-family:'Playfair Display','Special Elite',serif;font-weight:900;font-size:44px;letter-spacing:8px;
+ color:#f5e6c0;text-shadow:0 3px 0 #8a1010,0 0 30px rgba(0,0,0,0.7);}
+.aar-sub{font-size:14px;letter-spacing:6px;color:#c9a132;margin-top:4px;}
+.aar-caption{position:absolute;bottom:88px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;
+ background:rgba(20,16,10,0.82);border:2px solid #c9a132;border-radius:6px;padding:10px 26px;
+ font-size:19px;letter-spacing:2px;color:#f5e6c0;max-width:80%;text-align:center;opacity:0;transition:opacity .3s;
+ text-shadow:0 1px 4px #000;}
+.aar-caption.show{opacity:1;}
+.aar-caption.us{border-color:#3a6a9a;box-shadow:0 0 20px rgba(74,140,200,0.3);}
+.aar-caption.prc{border-color:#e0202a;box-shadow:0 0 20px rgba(224,32,42,0.4);}
+.aar-controls{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:14px;
+ background:rgba(20,16,10,0.9);border:2px solid #c9a132;border-radius:30px;padding:10px 20px;width:60%;max-width:720px;}
+.aar-btn{background:#c9a132;border:none;color:#1a1206;font-family:'Special Elite',cursive;font-weight:bold;
+ font-size:15px;padding:8px 16px;border-radius:20px;cursor:pointer;letter-spacing:1px;white-space:nowrap;}
+.aar-btn:hover{background:#e8c860;}
+#aarScrub{flex:1;-webkit-appearance:none;height:6px;border-radius:3px;background:#4a3a12;outline:none;}
+#aarScrub::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#f5e6c0;border:2px solid #8a6a18;cursor:pointer;}
+#aarScrub::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f5e6c0;border:2px solid #8a6a18;cursor:pointer;}
+.aar-clock{font-family:'Share Tech Mono',monospace;font-size:16px;color:#f5e6c0;min-width:54px;text-align:center;}
+.aar-legend{position:absolute;top:40px;right:44px;z-index:5;display:flex;flex-direction:column;gap:6px;}
+/* ===== AAR NEWSPAPER ===== */
+.paper{position:fixed;inset:0;z-index:320;background:rgba(10,8,4,0.96);display:flex;align-items:center;justify-content:center;}
+.paper.hidden{display:none;}
+.paper-sheet{width:min(760px,92vw);max-height:88vh;overflow-y:auto;background:#efe7d2;color:#1a1206;
+ padding:30px 36px;box-shadow:0 0 60px rgba(0,0,0,0.7);border:1px solid #b8a878;
+ font-family:'Playfair Display','Special Elite',Georgia,serif;
+ background-image:linear-gradient(rgba(120,100,60,0.04) 1px,transparent 1px);background-size:100% 3px;}
+.paper-sheet.flyin{animation:paperSpiral 1.15s cubic-bezier(.2,.62,.3,1) both;transform-origin:center center;}
+@keyframes paperSpiral{
+  0%  {transform:translate(38vw,42vh) scale(0.02) rotate(0deg);   opacity:0;}
+  12% {opacity:1;}
+  60% {transform:translate(6vw,7vh)  scale(0.42) rotate(900deg);  opacity:1;}
+  85% {transform:translate(-1vw,-1vh) scale(1.06) rotate(1380deg);opacity:1;}
+  100%{transform:translate(0,0)       scale(1)    rotate(1440deg);opacity:1;}
+}
+.paper-sheet .mast{text-align:center;border-bottom:3px double #1a1206;padding-bottom:8px;margin-bottom:6px;}
+.paper-sheet .mast h1{font-size:42px;letter-spacing:2px;font-weight:900;}
+.paper-sheet .mast .sub{font-size:11px;letter-spacing:4px;text-transform:uppercase;display:flex;justify-content:space-between;margin-top:4px;}
+.paper-sheet .lead{font-size:30px;font-weight:900;line-height:1.1;margin:14px 0 4px;text-align:center;}
+.paper-sheet .deck{font-size:15px;font-style:italic;text-align:center;margin-bottom:14px;border-bottom:1px solid #1a1206;padding-bottom:10px;background:none;border-top:none;height:auto;}
+.paper-cols{column-count:2;column-gap:24px;font-family:Georgia,serif;font-size:13px;line-height:1.5;text-align:justify;}
+.paper-cols h3{font-family:'Playfair Display',serif;font-size:16px;margin:6px 0 4px;column-span:all;border-top:1px solid #1a1206;padding-top:8px;}
+.paper-cols p{margin:0 0 9px;}
+.paper-cols .drop::first-letter{font-size:34px;font-weight:900;float:left;line-height:0.8;padding:4px 6px 0 0;}
+.paper-stamp{position:absolute;top:8%;right:12%;transform:rotate(-14deg);border:4px solid #8a1010;color:#8a1010;
+ font-family:'Special Elite',monospace;font-weight:900;font-size:30px;padding:6px 16px;border-radius:6px;opacity:0.82;letter-spacing:3px;}
+.aar-leg{display:flex;align-items:center;gap:8px;font-size:14px;padding:5px 12px;border-radius:5px;letter-spacing:1px;}
+.aar-leg .flag{font-size:16px;}
+.aar-leg.us{background:rgba(28,52,90,0.85);border:1.5px solid #5a82b8;color:#dce8f5;}
+.aar-leg.prc{background:rgba(150,20,20,0.85);border:1.5px solid #e0202a;color:#f7d96a;}
+</style></head><body>
+<div id="app">
+  <div class="upper">
+    <div class="mapzone">
+      <canvas id="scope"></canvas>
+      <div class="toast" id="toast">Drag to pan · scroll to zoom. Order a course &amp; speed, then ADVANCE.</div>
+      <div class="mapbtns"><button id="zoomIn">+</button><button id="zoomOut">−</button><button id="recenter">⊕</button></div>
+      <div class="alert" id="alert"></div>
+      <div class="legend">
+        <div class="row"><span class="sw" style="background:#4ad0ff"></span> Own sub &amp; track</div>
+        <div class="row"><span class="sw" style="background:#1aff9a"></span> Bearing lines</div>
+        <div class="row"><span class="sw" style="background:#ffd24a"></span> Solution (drag)</div>
+        <div class="row"><span class="sw" style="background:#e8443a"></span> Torpedoes</div>
+      </div>
+    </div>
+  </div>
+  <div class="sonarbank">
+    <div class="wf">
+      <div class="wf-hdr"><span>◈ SPHERE ARRAY — BROADBAND</span><span id="sphereBrg">BRG —</span></div>
+      <canvas id="sphereWf"></canvas>
+    </div>
+    <div class="wf">
+      <div class="wf-hdr"><span>◈ HF ARRAY — CLOSE / TORPEDO WARNING</span><span class="warn" id="hfWarn"></span></div>
+      <canvas id="hfWf"></canvas>
+    </div>
+  </div>
+  <div class="deck">
+    <div class="console clockc"><div class="cap" id="boatName">USS SEAWOLF</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="big" id="clock">00:00</div>
+        <button class="btn big" id="advanceBtn" style="padding:10px 12px">▶ ADV 2</button>
+        <button class="btn" id="auto5Btn" style="padding:10px 10px;font-size:11px">⏩ RUN 10</button>
+      </div>
+      <div class="cap" id="obsCount">0 bearings</div>
+      <div class="step-toggle" id="stepToggle">
+        <span class="stp" data-s="1">1</span><span class="stp sel" data-s="2">2</span><span class="stp" data-s="5">5</span><span class="stp" data-s="10">10</span>
+      </div></div>
+
+    <div class="console"><div class="cap">SPEED — ANNUNCIATOR</div>
+      <div class="bells" id="bells"></div>
+      <div class="cap" id="actualSpd" style="font-size:9px;margin-top:3px">act 8 kn</div>
+    </div>
+
+    <div class="console"><div class="cap">ORDERED COURSE</div>
+      <div class="dial" id="courseDial"><svg viewBox="0 0 100 100" id="courseSvg"></svg><div class="dialval"><span class="v" id="courseV">090</span><span class="u">DEGREES</span></div></div>
+    </div>
+
+    <div class="console rudder-c"><div class="cap">RUDDER</div>
+      <div class="rudder mid" id="rudder">
+        <div class="rudder-track">
+          <div class="rudder-knob"></div>
+          <div class="rudder-seg seg-l" data-r="-1">◀ LEFT</div>
+          <div class="rudder-seg seg-m" data-r="0">AMID</div>
+          <div class="rudder-seg seg-r" data-r="1">RIGHT ▶</div>
+        </div>
+        <div class="rmode" id="rudderMode">
+          <span class="rm sel" data-m="standard">STD</span><span class="rm" data-m="hard">HARD</span>
+        </div>
+        <div class="hint" id="hdgHint">heading 090°</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn amber" id="rtbBtn" style="font-size:11px;padding:7px">⚓ BREAK CONTACT</button>
+    </div>
+
+    <div class="solution">
+      <div class="sh-row"><span class="sh">◈ FIRE CONTROL</span>
+        <div class="mode-toggle" id="modeToggle">
+          <span class="mt sel" data-mode="solution">SOLUTION</span><span class="mt" data-mode="bearing">BEARING</span>
+        </div>
+      </div>
+      <div id="solPanel">
+        <div class="solrow"><label>Range</label><input type="range" id="rngS" min="500" max="24000" step="100" value="5000"><span class="sv" id="rngV">5000y</span></div>
+        <div class="solrow"><label>Course</label><input type="range" id="crsS" min="0" max="359" value="0"><span class="sv" id="crsV">000°</span></div>
+        <div class="solrow"><label>Speed</label><input type="range" id="spdS" min="0" max="35" value="10"><span class="sv" id="spdV">10kn</span></div>
+        <div class="matchbar"><div id="matchFill" style="width:0%;background:var(--red)"></div></div>
+        <div class="matchlabel" id="matchLabel" style="color:var(--red)">need a turn + bearings</div>
+        <div style="display:flex;gap:6px;margin-top:3px">
+          <button class="btn amber" id="snapBtn" style="flex:1;padding:7px">✦ SNAP FIT</button>
+          <button class="btn fire" id="fireSolBtn" style="flex:1;padding:7px">✓ FIRE</button>
+        </div>
+      </div>
+      <div id="brgPanel" style="display:none">
+        <div class="solrow"><label>Bearing</label><input type="range" id="brgRange" min="0" max="359" value="0"><span class="sv" id="brgRangeV">000°</span></div>
+        <input type="number" id="brgInput" min="0" max="359" value="0" style="display:none">
+        <div class="matchlabel" style="color:#9fc8b0">Fire a spread — walk shots down several bearings.</div>
+        <button class="btn fire" id="fireBrgBtn" style="width:100%;padding:9px;margin-top:4px">✓ FIRE ON BEARING</button>
+      </div>
+    </div>
+
+    <div class="console combatc">
+      <div class="cap">WEAPONS</div>
+      <div class="wpnrow"><span>TUBES</span><b id="torpCount">24</b></div>
+      <div style="display:flex;gap:6px;width:100%;margin-top:3px">
+        <button class="btn" id="decoyBtn" style="flex:1;padding:6px;font-size:10px">DECOY <b id="decoyCount">4</b></button>
+        <button class="btn" id="noiseBtn" style="flex:1;padding:6px;font-size:10px">NOISE <b id="noiseCount">4</b></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="title"><div class="card">
+  <h1>SUBMARINES ONCE</h1><div class="s">A SILENT UNDERSEA DUEL · ONE BOAT vs ONE</div>
+  <p>Somewhere in the black, another submarine is hunting you — and you it. Your sonar hears only its <b>bearing</b>, never its range. Work the conn — order <b>speed</b>, <b>course</b>, and <b>rudder</b> — to maneuver, cross your bearing lines, and build a firing solution before it builds one on you.</p>
+  <p>Watch both <b>waterfalls</b>: the sphere array paints the contact; the HF array screams when a torpedo is inbound. Use <b>decoys</b> and <b>noisemakers</b> to break its solution. First clean hit wins. Steady nerves.</p>
+  <div class="difficulty" id="difficulty">
+    <div class="d sel" data-d="recruit">RECRUIT</div><div class="d" data-d="veteran">VETERAN</div><div class="d" data-d="ace">ACE</div>
+  </div>
+  <button class="go" id="startBtn">DIVE THE BOAT ▸</button>
+</div></div>
+
+<!-- INTRO: typed-out naval message -->
+<div class="modal hidden" id="intro"><div class="intro-msg">
+  <div class="intro-head" id="introHead">◈ FLASH PRECEDENCE ◈</div>
+  <pre class="intro-body" id="introBody"></pre>
+  <button class="go" id="introGo" style="opacity:0;transition:opacity .4s">MAN THE CONN ▸</button>
+</div></div>
+
+<div class="modal hidden" id="result"><div class="card">
+  <h1 id="rTitle"></h1><div class="s" id="rSub"></div><p id="rBody"></p>
+  <div style="display:flex;gap:10px;justify-content:center;margin-top:6px">
+    <button class="go" id="aarBtn" style="font-size:17px;padding:13px 28px">▶ AFTER-ACTION REPLAY</button>
+    <button class="go" id="againBtn" style="font-size:17px;padding:13px 28px;background:linear-gradient(180deg,#2a4f7a,#16304a);color:#dff;border-color:#3a6a9a">NEW CONTACT</button>
+  </div>
+</div></div>
+
+<!-- ===== AFTER-ACTION REPORT (poster-art cinematic replay) ===== -->
+<div class="aar hidden" id="aar">
+  <canvas id="aarCanvas"></canvas>
+  <div class="aar-frame" id="aarFrame"></div>
+  <div class="aar-title" id="aarTitleCard">
+    <div class="aar-banner" id="aarBanner">AFTER-ACTION REPORT</div>
+    <div class="aar-sub" id="aarSubCard">THE ENGAGEMENT, RECONSTRUCTED</div>
+  </div>
+  <div class="aar-caption" id="aarCaption"></div>
+  <div class="aar-controls">
+    <button class="aar-btn" id="aarPlay">❚❚</button>
+    <input type="range" id="aarScrub" min="0" max="1000" value="0" step="1">
+    <div class="aar-clock" id="aarClock">00:00</div>
+    <button class="aar-btn" id="aarPaper">📰 DISPATCH</button>
+    <button class="aar-btn" id="aarExit">EXIT ▸</button>
+  </div>
+  <div class="aar-legend">
+    <div class="aar-leg us"><span class="flag">★</span> U.S. BOAT (you)</div>
+    <div class="aar-leg prc"><span class="flag">☭</span> PLA BOAT (enemy)</div>
+  </div>
+</div>
+
+<!-- AAR NEWSPAPER clipping -->
+<div class="paper hidden" id="paper">
+  <div class="paper-sheet" id="paperSheet"></div>
+  <button class="aar-btn" id="paperClose" style="position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:5">▸ BACK TO REPLAY</button>
+</div>
+<script>
+/* ============ TARGET MOTION ANALYSIS — core math ============
+   World: 2D plane, units = yards. Bearing convention: degrees clockwise
+   from North (up, +y). 0=N, 90=E, 180=S, 270=W.
+   A bearing observation is (ownX, ownY, bearingDeg, time).
+   The true target moves in a straight line: pos(t) = P0 + V*t.
+   A "solution" is a hypothesized straight-line track. We score it by how
+   well its predicted bearings match the observed bearings. */
+
+const DEG=Math.PI/180;
+// bearing (deg from North, clockwise) of point B as seen from A
+function bearingOf(ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay;
+  let b=Math.atan2(dx,dy)/DEG;        // atan2(east, north)
+  return ((b%360)+360)%360;
+}
+// smallest signed difference a-b in degrees, range (-180,180]
+function angDiff(a,b){let d=((a-b+540)%360)-180;return d;}
+
+// A target track: {x0,y0,course,speed} where course is deg-from-N, speed yds/min,
+// and (x0,y0) is the target position at t=0 (minutes).
+function targetPosAt(track,t){
+  const c=track.course*DEG;
+  const vx=Math.sin(c)*track.speed, vy=Math.cos(c)*track.speed;
+  return {x:track.x0+vx*t, y:track.y0+vy*t};
+}
+
+// Residual: for each observation, the angular error (deg) between the
+// observed bearing and the bearing the solution-track would produce.
+function residuals(track, obs){
+  return obs.map(o=>{
+    const p=targetPosAt(track,o.t);
+    const pred=bearingOf(o.x,o.y,p.x,p.y);
+    return angDiff(pred,o.bearing);
+  });
+}
+function rmsError(track,obs){
+  if(obs.length===0)return 0;
+  const r=residuals(track,obs);
+  return Math.sqrt(r.reduce((s,e)=>s+e*e,0)/r.length);
+}
+
+/* ---- BEST-FIT SOLVER ----
+   Unknowns: target state at t=0 as position+velocity (x0,y0,vx,vy).
+   This is the classic bearings-only TMA. Each bearing gives a line:
+   the target lies along a ray from own-ship. We fit the 4 params by
+   minimizing sum of squared *cross-track* miss distances (linearized),
+   which for bearings-only is a well-known linear least squares in the
+   "pseudo-linear" form: for observation i with own pos (xi,yi) and
+   bearing Bi (unit vector u=(sinB,cosB)), the perpendicular n=(cosB,-sinB)
+   must satisfy n·(target_i - own_i)=0, target_i = (x0+vx*ti, y0+vy*ti).
+   => n·[x0+vx*ti - xi, y0+vy*ti - yi] = 0
+   => cosB*(x0+vx*ti) - sinB*(y0+vy*ti) = cosB*xi - sinB*yi
+   Linear in (x0,y0,vx,vy). Solve normal equations. */
+function bestFit(obs){
+  if(obs.length<3)return null;            // need ≥3 bearings (and a baseline) to observe
+  const lin=linearFit(obs);
+  if(!lin)return null;
+  // Refine with Gauss-Newton on true angular residuals (removes pseudo-linear bias)
+  const ref=refine(lin,obs);
+  return ref||lin;
+}
+function linearFit(obs){
+  const rows=[], rhs=[];
+  for(const o of obs){
+    const B=o.bearing*DEG, s=Math.sin(B), c=Math.cos(B), t=o.t;
+    rows.push([c, -s, c*t, -s*t]);
+    rhs.push(c*o.x - s*o.y);
+  }
+  const ATA=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  const ATb=[0,0,0,0];
+  for(let i=0;i<rows.length;i++){
+    for(let j=0;j<4;j++){ATb[j]+=rows[i][j]*rhs[i];
+      for(let k=0;k<4;k++)ATA[j][k]+=rows[i][j]*rows[i][k];}
+  }
+  const p=solve4(ATA,ATb);
+  if(!p)return null;
+  const [x0,y0,vx,vy]=p;
+  return paramsToTrack(x0,y0,vx,vy);
+}
+function paramsToTrack(x0,y0,vx,vy){
+  const speed=Math.hypot(vx,vy);
+  let course=Math.atan2(vx,vy)/DEG;course=((course%360)+360)%360;
+  return {x0,y0,course,speed,vx,vy};
+}
+// Gauss-Newton minimizing sum of squared angular residuals in state (x0,y0,vx,vy)
+function refine(seed,obs){
+  let p=[seed.x0,seed.y0,seed.vx,seed.vy];
+  for(let iter=0;iter<12;iter++){
+    // residual r_i = angDiff(predBearing, obs) in RADIANS; Jacobian numeric
+    const JTJ=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];const JTr=[0,0,0,0];
+    let cost=0;
+    for(const o of obs){
+      const r0=angResidRad(p,o);
+      cost+=r0*r0;
+      // numeric jacobian
+      const J=[0,0,0,0];const h=[1,1,0.5,0.5];
+      for(let k=0;k<4;k++){const pp=p.slice();pp[k]+=h[k];J[k]=(angResidRad(pp,o)-r0)/h[k];}
+      for(let a=0;a<4;a++){JTr[a]+=J[a]*r0;for(let b2=0;b2<4;b2++)JTJ[a][b2]+=J[a]*J[b2];}
+    }
+    // Levenberg damping
+    for(let k=0;k<4;k++)JTJ[k][k]*=1.0+1e-3;
+    const delta=solve4(JTJ,JTr.map(v=>-v));
+    if(!delta)break;
+    let mag=0;for(let k=0;k<4;k++){p[k]+=delta[k];mag+=Math.abs(delta[k]);}
+    if(mag<1e-3)break;
+  }
+  return paramsToTrack(p[0],p[1],p[2],p[3]);
+}
+function angResidRad(p,o){
+  const px=p[0]+p[2]*o.t, py=p[1]+p[3]*o.t;
+  const pred=Math.atan2(px-o.x, py-o.y); // radians from North
+  const obsR=o.bearing*DEG;
+  let d=pred-obsR;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+  return d;
+}
+// Gaussian elimination for 4x4
+function solve4(A,b){
+  const M=A.map((r,i)=>[...r,b[i]]);
+  for(let col=0;col<4;col++){
+    // pivot
+    let piv=col;for(let r=col+1;r<4;r++)if(Math.abs(M[r][col])>Math.abs(M[piv][col]))piv=r;
+    if(Math.abs(M[piv][col])<1e-9)return null;
+    [M[col],M[piv]]=[M[piv],M[col]];
+    for(let r=0;r<4;r++){if(r===col)continue;const f=M[r][col]/M[col][col];
+      for(let k=col;k<5;k++)M[r][k]-=f*M[col][k];}
+  }
+  return [M[0][4]/M[0][0],M[1][4]/M[1][1],M[2][4]/M[2][2],M[3][4]/M[3][3]];
+}
+
+// Range/bearing of a track at a given time, from an own position
+function rangeBearing(track,ownx,owny,t){
+  const p=targetPosAt(track,t);
+  return {range:Math.hypot(p.x-ownx,p.y-owny), bearing:bearingOf(ownx,owny,p.x,p.y)};
+}
+
+
+/* ================= SUBMARINES ONCE — CONN ================= */
+const KN=2025/60;              // yds/min per knot
+const RUDDER_RATE={standard:6, hard:12};  // deg/min
+const STEP_OPTIONS=[1,2,5,10];
+const TSPEED=50*KN;            // torpedo speed
+const TORP_KILL=300;           // direct-hit lethal radius (yds)
+const TORP_NEAR=520;           // close-aboard / damaging near-miss radius (yds)
+const TORP_LIFE=70;
+const TORP_TURN=55;            // torpedo turn rate deg/min (more agile so it can chase)
+const TORP_ACQ=2600;           // active-seeker acquisition range (yds) — goes active when target this close
+const TORP_CONE=70;            // acquisition cone half-angle (deg) ahead of the torpedo
+const SPEED_SLEW=8;            // kn per minute (speed changes take ~1 min)
+const DIFF={recruit:{name:'RECRUIT',enemyHit:0.16,fireEvery:22, evade:0.25, zig:0.0},
+            veteran:{name:'VETERAN',enemyHit:0.36,fireEvery:15, evade:0.6,  zig:0.5},
+            ace:    {name:'ACE',    enemyHit:0.60,fireEvery:11, evade:1.0,  zig:1.0}};
+// Single boat — a fast, quiet attack sub. (Duel uses one fixed boat.)
+const BOAT={name:'USS SEAWOLF', hull:'SSN-21', quiet:0.7, sonar:1.15, maxSpd:35, torps:24,
+            bells:{STOP:0,SLOW:5,STD:12,FULL:22,FLANK:35}};
+const BELLS=['STOP','SLOW','STD','FULL','FLANK'];
+let mapC,mapX,sphereC,sphereX,hfC,hfX,W,H;
+let G=null, difficulty='recruit', stepMin=2;
+let view={cx:0,cy:0,scale:0.045};
+
+/* ---------- rotary dial component ---------- */
+function buildDial(svgId,opts){
+  const svg=document.getElementById(svgId);
+  let ticks='';const N=opts.wrap?36:11;
+  for(let i=0;i<N;i++){const frac=i/(opts.wrap?36:10);
+    const ang=(opts.wrap?frac*360:-135+frac*270)*Math.PI/180;
+    const r1=44,r2=(i%(opts.wrap?3:5)===0)?36:40;
+    ticks+=`<line x1="${(50+Math.sin(ang)*r1).toFixed(1)}" y1="${(50-Math.cos(ang)*r1).toFixed(1)}" x2="${(50+Math.sin(ang)*r2).toFixed(1)}" y2="${(50-Math.cos(ang)*r2).toFixed(1)}" stroke="#2a5a44" stroke-width="${i%(opts.wrap?3:5)===0?1.6:0.8}"/>`;}
+  svg.innerHTML=`<circle cx="50" cy="50" r="47" fill="#0a1610" stroke="#1a3a2c" stroke-width="2"/>
+    <circle cx="50" cy="50" r="38" fill="none" stroke="#13281e" stroke-width="1"/>${ticks}
+    <g id="${svgId}-needle"><line x1="50" y1="50" x2="50" y2="14" stroke="#1aff9a" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="#1aff9a"/></g>`;
+}
+function setNeedle(svgId,deg){const n=document.getElementById(svgId+'-needle');if(n)n.setAttribute('transform',`rotate(${deg} 50 50)`);}
+function wireDial(dialId,svgId,setV,opts){
+  const el=document.getElementById(dialId);
+  function ang(e){const r=el.getBoundingClientRect();return Math.atan2(e.clientX-(r.left+r.width/2),-(e.clientY-(r.top+r.height/2)))*180/Math.PI;}
+  let drag=false;
+  el.addEventListener('pointerdown',e=>{drag=true;el.classList.add('grab');el.setPointerCapture(e.pointerId);mv(e);});
+  el.addEventListener('pointermove',e=>{if(drag)mv(e);});
+  el.addEventListener('pointerup',()=>{drag=false;el.classList.remove('grab');});
+  function mv(e){let a=ang(e);if(opts.wrap){setV(Math.round((a+360)%360));}else{a=Math.max(-135,Math.min(135,a));const mx=(opts.dynMax?opts.dynMax():opts.max);setV(Math.round((a+135)/270*mx));}refreshDials();}
+}
+function refreshDials(){
+  setNeedle('courseSvg',G.cmd.course);
+  document.getElementById('courseV').textContent=String(G.cmd.course).padStart(3,'0');
+  const as=document.getElementById('actualSpd');if(as)as.textContent='act '+G.own.speedKn.toFixed(0)+' kn';
+}
+/* SPEED BELLS — annunciator handle with five ordered presets */
+function setupBells(){
+  const el=document.getElementById('bells');if(!el)return;
+  const bells=G.boat.bells;
+  el.innerHTML=BELLS.map((b,i)=>`<div class="bell${i===G.cmd.bell?' sel':''}" data-i="${i}"><b>${b}</b><span>${bells[b]} kn</span></div>`).join('');
+  el.querySelectorAll('.bell').forEach(d=>d.onclick=()=>setBell(+d.dataset.i));
+}
+function setBell(i){
+  G.cmd.bell=i;const name=BELLS[i];G.cmd.speedKn=G.boat.bells[name];
+  document.querySelectorAll('#bells .bell').forEach(d=>d.classList.toggle('sel',+d.dataset.i===i));
+  toast(`Ordered ${name} — ${G.cmd.speedKn} knots.`);
+}
+
+/* ---------- game ---------- */
+function start(){
+  document.getElementById('title').classList.add('hidden');
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('intro').classList.add('hidden');
+  const boat=BOAT;
+  const ang=Math.random()*2*Math.PI, dist=6000+Math.random()*9000;
+  // enemy slower & gentler on recruit so it stays findable
+  const baseSpd=difficulty==='recruit'?(6+Math.random()*6):(8+Math.random()*14);
+  const truth={x0:Math.cos(ang)*dist,y0:Math.sin(ang)*dist,course:Math.random()*360,speed:baseSpd*KN};
+  const startBell=2; // STD
+  G={t:0, boat,
+    own:{x:0,y:0,course:90,speedKn:boat.bells.STD},
+    cmd:{speedKn:boat.bells.STD,course:90,rudder:0,rudderMode:'standard',bell:startBell},
+    ownTrack:[{x:0,y:0,t:0}],
+    truth, enemyBaseCourse:truth.course, enemyManeuverAt:8+Math.random()*8, obs:[],
+    sol:{rng:5000,course:0,speedKn:10},
+    solMode:'solution',
+    sphereHist:[], hfHist:[],
+    torps:[], enemyTorps:[], countermeasures:[],
+    torpLeft:boat.torps, decoyLeft:4, noiseLeft:4,
+    nextEnemyFire:DIFF[difficulty].fireEvery*(1.2+Math.random()*0.6),
+    enemyAlive:true, hp:100, solved:false, over:false,
+    frames:[], events:[], torpId:0};
+  recordFrame();logEvent('start','Contact gained — commence approach',G.own.x,G.own.y,'own');
+  takeBearing();
+  buildDial('courseSvg',{wrap:true});
+  document.getElementById('boatName').textContent=boat.name;
+  setupBells();
+  refreshDials();setRudder(0);G._manualRudder=false;
+  syncSol();fit();updateStepUI();
+  resize();autoView();render();renderSonar();updateReadouts();updateWeapons();
+  setSolMode('solution');
+  toast('Contact gained. Work the bearing and develop a solution.');
+}
+
+function takeBearing(){
+  if(!G.enemyAlive)return;
+  const tp=targetPosAt(G.truth,G.t);
+  const b=bearingOf(G.own.x,G.own.y,tp.x,tp.y);
+  const noise=(Math.random()*2-1)*0.4;
+  G.obs.push({x:G.own.x,y:G.own.y,bearing:((b+noise)%360+360)%360,t:G.t});
+}
+
+/* ---- AAR recording ---- */
+function recordFrame(){
+  const e=G.enemyAlive?targetPosAt(G.truth,G.t):(G._enemyDeathPos||targetPosAt(G.truth,G.t));
+  G.frames.push({t:G.t,
+    own:{x:G.own.x,y:G.own.y,c:G.own.course},
+    enemy:{x:e.x,y:e.y,c:G.truth.course,alive:G.enemyAlive},
+    hp:G.hp,
+    torps:G.torps.filter(t=>!t.dead).map(t=>({x:t.x,y:t.y,c:t.course,side:'own',id:t.id})),
+    etorps:G.enemyTorps.filter(t=>!t.dead).map(t=>({x:t.x,y:t.y,c:t.course,side:'enemy'})),
+    cms:G.countermeasures.filter(c=>c.tExpire>=G.t).map(c=>({x:c.x,y:c.y,type:c.type})),
+  });
+}
+function logEvent(type,text,x,y,side){G.events.push({t:G.t,type,text,x,y,side});}
+
+/* AUTO-HELM: order course -> auto rudder shortest way -> steady up & center.
+   Uses current rudder mode (standard/hard) for the turn rate. */
+function helmTick(dt){
+  const rate=RUDDER_RATE[G.cmd.rudderMode]||6;
+  if(G.cmd.rudder!==0 && G._manualRudder){
+    G.own.course=(G.own.course+G.cmd.rudder*rate*dt+360)%360;return;
+  }
+  let diff=((G.cmd.course-G.own.course+540)%360)-180;
+  if(Math.abs(diff)<=rate*dt){G.own.course=G.cmd.course;G.cmd.rudder=0;syncRudderUI();}
+  else{G.cmd.rudder=diff>0?1:-1;G.own.course=(G.own.course+G.cmd.rudder*rate*dt+360)%360;syncRudderUI();}
+}
+/* speed lag: actual chases ordered */
+function speedTick(dt){
+  const d=G.cmd.speedKn-G.own.speedKn;
+  G.own.speedKn+=Math.sign(d)*Math.min(Math.abs(d),SPEED_SLEW*dt);
+}
+
+function advance(mins){
+  if(G.over)return;
+  const sub=0.5;
+  for(let s=0;s<mins/sub;s++){
+    helmTick(sub);
+    speedTick(sub);
+    const sp=G.own.speedKn*KN*sub, c=G.own.course*DEG;   // ACTUAL speed
+    G.own.x+=Math.sin(c)*sp; G.own.y+=Math.cos(c)*sp;
+    maneuverEnemy(sub);
+    G.t+=sub;
+    stepWeapons(sub);
+    sampleSonar();
+    recordFrame();
+    if(Math.abs(G.t-Math.round(G.t))<1e-9){
+      G.ownTrack.push({x:G.own.x,y:G.own.y,t:G.t});
+      takeBearing();
+    }
+    if(G.over)break;
+  }
+  checkAlerts();
+  refreshDials();
+  fit();autoView();render();renderSonar();updateReadouts();updateWeapons();
+  document.getElementById('hdgHint').textContent='heading '+String(Math.round(G.own.course)).padStart(3,'0')+'°';
+}
+
+/* ENEMY MANEUVERING: periodically re-vector the truth leg (keeps TMA coherent per-leg).
+   Recruit barely changes; ace zig-zags and turns away when own boat closes or after we fire. */
+function maneuverEnemy(dt){
+  if(!G.enemyAlive)return;
+  const d=DIFF[difficulty];
+  if(G.t<G.enemyManeuverAt)return;
+  // time to pick a new leg
+  const cur=targetPosAt(G.truth,G.t);
+  let newCourse=G.enemyBaseCourse;
+  // zig-zag weave
+  newCourse += (Math.random()*2-1)*30*d.zig;
+  // reactive: turn away from own bearing if own is closing or we recently fired
+  const ownBrgFromEnemy=bearingOf(cur.x,cur.y,G.own.x,G.own.y);
+  const rng=Math.hypot(cur.x-G.own.x,cur.y-G.own.y);
+  const recentlyFired=G.torps.some(t=>!t.dead);
+  if(d.evade>0 && (rng<8000 || recentlyFired)){
+    // steer to put own boat on the quarter (turn away ~120° off the threat bearing)
+    newCourse = (ownBrgFromEnemy+180 + (Math.random()*40-20)*d.evade)%360;
+  }
+  newCourse=((newCourse%360)+360)%360;
+  // commit the new straight leg from current position
+  G.truth={x0:cur.x - Math.sin(newCourse*DEG)*G.truth.speed*G.t,
+           y0:cur.y - Math.cos(newCourse*DEG)*G.truth.speed*G.t,
+           course:newCourse, speed:G.truth.speed};
+  // schedule next maneuver; recruit waits much longer
+  const base=difficulty==='recruit'?28:difficulty==='veteran'?16:10;
+  G.enemyManeuverAt=G.t + base*(0.7+Math.random()*0.8);
+}
+
+/* LAUNCH MODE: 1 missile/min while slow (<=2kt) and steady course */
+/* ---- SONAR SAMPLING ---- */
+function sampleSonar(){
+  const sonarMult=G.boat?G.boat.sonar:1;
+  const ownNoise = (0.04 + (G.own.speedKn/35)*0.16) * (G.boat?G.boat.quiet:1);
+  const sphere={t:G.t, noise:ownNoise, lines:[]};
+  const hf={t:G.t, noise:ownNoise*0.7, lines:[]};
+  if(G.enemyAlive){
+    const tp=targetPosAt(G.truth,G.t);
+    const rng=Math.hypot(tp.x-G.own.x,tp.y-G.own.y);
+    const b=(bearingOf(G.own.x,G.own.y,tp.x,tp.y)+(Math.random()*2-1)*0.4+360)%360;
+    const sInt=Math.max(0,1-rng/(16000*sonarMult));
+    if(sInt>0.05)sphere.lines.push({bearing:b,intensity:sInt,kind:'sub'});
+    const hInt=Math.max(0,1-rng/(5000*sonarMult));
+    if(hInt>0.05)hf.lines.push({bearing:b,intensity:hInt,kind:'sub'});
+  }
+  for(const et of G.enemyTorps){if(et.dead)continue;
+    const rng=Math.hypot(et.x-G.own.x,et.y-G.own.y);
+    const b=(bearingOf(G.own.x,G.own.y,et.x,et.y)+360)%360;
+    hf.lines.push({bearing:b,intensity:Math.max(0.2,1-rng/9000),kind:'torp'});
+    if(rng<11000)sphere.lines.push({bearing:b,intensity:Math.max(0,0.7-rng/14000),kind:'torp'});
+  }
+  for(const tp of G.torps){if(tp.dead)continue;
+    const rng=Math.hypot(tp.x-G.own.x,tp.y-G.own.y);
+    const b=(bearingOf(G.own.x,G.own.y,tp.x,tp.y)+360)%360;
+    sphere.lines.push({bearing:b,intensity:Math.max(0.15,1-rng/12000),kind:'own-torp'});
+    if(rng<6000)hf.lines.push({bearing:b,intensity:Math.max(0.2,1-rng/6000),kind:'own-torp'});
+  }
+  G.sphereHist.push(sphere);G.hfHist.push(hf);
+  if(G.sphereHist.length>260)G.sphereHist.shift();
+  if(G.hfHist.length>260)G.hfHist.shift();
+}
+
+/* ALERTS: detect first torpedo / first sub trace and warn */
+function checkAlerts(){
+  if(!G._subAlerted && G.enemyAlive){
+    const tp=targetPosAt(G.truth,G.t);const rng=Math.hypot(tp.x-G.own.x,tp.y-G.own.y);
+    if(rng<16000){G._subAlerted=true;flashAlert('◈ POSSIBLE SUBMARINE TRACE — sphere array, bearing '+String(Math.round(bearingOf(G.own.x,G.own.y,tp.x,tp.y))).padStart(3,'0'),'sub');}
+  }
+  const inbound=G.enemyTorps.filter(e=>!e.dead);
+  if(inbound.length>0 && !G._torpAlertActive){
+    G._torpAlertActive=true;
+    flashAlert('⚠ POSSIBLE TORPEDO IN THE WATER — HF array! Turn away & deploy countermeasures','torp');
+  }
+  if(inbound.length===0)G._torpAlertActive=false;
+}
+function flashAlert(text,kind){
+  const el=document.getElementById('alert');
+  el.textContent=text;el.className='alert show '+(kind==='torp'?'torp':'sub');
+  clearTimeout(flashAlert._t);flashAlert._t=setTimeout(()=>{el.className='alert';},3200);
+}
+
+function setRudder(r){
+  G._manualRudder = r!==0;
+  G.cmd.rudder=r;
+  syncRudderUI();
+  if(r!==0){toast('Manual rudder. Re-order a course on the dial to engage auto-helm.');}
+}
+function setRudderMode(mode){
+  G.cmd.rudderMode=mode;
+  document.querySelectorAll('#rudderMode .rm').forEach(b=>b.classList.toggle('sel',b.dataset.m===mode));
+}
+function syncRudderUI(){
+  const el=document.getElementById('rudder');if(!el)return;el.classList.remove('left','mid','right');
+  el.classList.add(G.cmd.rudder<0?'left':G.cmd.rudder>0?'right':'mid');
+}
+
+/* ================= WEAPONS ================= */
+// Torpedoes leave on the boat's CURRENT heading, then turn toward target bearing/solution at TORP_TURN.
+function fireOnSolution(){
+  if(!preFireChecks())return;
+  if(G.obs.length<3){toast("Develop a solution first — maneuver and SNAP.");return;}
+  const track=solToTrack(G.sol);
+  let aimT=G.t+2;
+  for(let i=0;i<25;i++){const ap=targetPosAt(track,aimT);aimT=G.t+Math.hypot(ap.x-G.own.x,ap.y-G.own.y)/TSPEED;}
+  const ap=targetPosAt(track,aimT);
+  const targetBrg=bearingOf(G.own.x,G.own.y,ap.x,ap.y);
+  launchTorp(targetBrg, Math.hypot(ap.x-G.own.x,ap.y-G.own.y), 'SOLUTION');
+}
+function fireOnBearing(){
+  if(!preFireChecks())return;
+  const targetBrg=(+document.getElementById('brgInput').value)%360;
+  launchTorp(targetBrg, 9000, 'BRG '+String(Math.round(targetBrg)).padStart(3,'0'));
+}
+function preFireChecks(){
+  if(G.over)return false;
+  if(G.torpLeft<=0){toast("No torpedoes remaining.");return false;}
+  return true;
+}
+function launchTorp(targetBrg,enableRun,label){
+  const id=++G.torpId;
+  // store the solution snapshot so the torpedo can re-home as it runs (it leaves on own heading, then homes)
+  const homeTrack = G.solMode==='solution' ? solToTrack(G.sol) : null;
+  G.torps.push({x:G.own.x,y:G.own.y,course:G.own.course,targetBrg,homeTrack,t0:G.t,enableRun,dead:false,hit:false,id});
+  G.torpLeft--;updateWeapons();
+  logEvent('fire',`Torpedo ${id} away — ${label}`,G.own.x,G.own.y,'own');
+  toast(`Torpedo ${id} away (${label})! Running out on ${String(Math.round(G.own.course)).padStart(3,'0')}, then turning to ${String(Math.round(targetBrg)).padStart(3,'0')}.`);
+  render();
+}
+function deployDecoy(){
+  if(G.over)return;
+  if(G.decoyLeft<=0){toast("No decoys left.");return;}
+  // decoys only work 75% of the time — mark effectiveness now
+  const works=Math.random()<0.75;
+  G.countermeasures.push({x:G.own.x,y:G.own.y,type:'decoy',tExpire:G.t+8,works});
+  G.decoyLeft--;updateWeapons();logEvent('decoy','Decoy away — pulling torpedoes off',G.own.x,G.own.y,'own');
+  toast("Decoy deployed — it mimics our boat to pull torpedoes off.");render();
+}
+function deployNoise(){
+  if(G.over)return;
+  if(G.noiseLeft<=0){toast("No noisemakers left.");return;}
+  G.countermeasures.push({x:G.own.x,y:G.own.y,type:'noise',tExpire:G.t+6,r:1200});
+  G.noiseLeft--;updateWeapons();logEvent('noise','Noisemaker out — jamming seekers',G.own.x,G.own.y,'own');
+  toast("Noisemaker out — blinds torpedo seekers nearby.");render();
+}
+
+function stepWeapons(dt){
+  // FRIENDLY TORPEDOES: run out on the launch solution (mid-course), then the onboard
+  // seeker goes ACTIVE within acquisition range — it pings, detects the real target inside
+  // its forward cone, locks on, and steers to it. Decoys spoof the lock; noisemakers blind it.
+  for(const tp of G.torps){
+    if(tp.dead)continue;
+    const micro=6, mdt=dt/micro;
+    for(let m=0;m<micro;m++){
+      const tt=G.t+(m+1)*mdt;
+      const enabled=(tt-tp.t0)>0.6;            // safety run before it can detonate/seek
+      let aimBrg=tp.targetBrg;
+
+      // --- mid-course: steer along the launch solution toward predicted intercept ---
+      if(tp.homeTrack && enabled && !tp.acquired){
+        const sp=targetPosAt(tp.homeTrack,tt);
+        aimBrg=(bearingOf(tp.x,tp.y,sp.x,sp.y)+360)%360;
+      }
+
+      // --- terminal: ACTIVE SEEKER ---
+      if(enabled && G.enemyAlive){
+        const tgt=targetPosAt(G.truth,tt);
+        const rng=Math.hypot(tp.x-tgt.x,tp.y-tgt.y);
+        const brgToTgt=(bearingOf(tp.x,tp.y,tgt.x,tgt.y)+360)%360;
+        const offBore=Math.abs(((brgToTgt-tp.course+540)%360)-180);
+        // is the real target inside the acquisition range and cone?
+        const inSeeker = rng<TORP_ACQ && offBore<TORP_CONE;
+        // check for active countermeasures that defeat the seeker
+        let spoofAim=null, blinded=false;
+        for(const cm of G.countermeasures){
+          if(cm.tExpire<G.t)continue;
+          const cmr=Math.hypot(tp.x-cm.x,tp.y-cm.y);
+          if(cm.type==='noise' && cmr<(cm.r||1200)) blinded=true;       // jams the seeker
+          else if(cm.type==='decoy' && cm.works && cmr<3000) spoofAim={x:cm.x,y:cm.y}; // false echo
+        }
+        if(inSeeker && !blinded){
+          if(!tp.acquired){tp.acquired=true;logEvent('acq',`Torpedo ${tp.id} — ACTIVE, target acquired`,tp.x,tp.y,'own');flashAlert(`◎ TORPEDO ${tp.id} ACTIVE — SEEKER LOCKED ON`,'sub');}
+          if(spoofAim){ // seeker pulls onto the decoy instead of the sub
+            aimBrg=(bearingOf(tp.x,tp.y,spoofAim.x,spoofAim.y)+360)%360;
+          } else {
+            aimBrg=brgToTgt; // lock onto the real boat and run it down
+          }
+        } else if(tp.acquired && blinded){
+          // lost lock to a noisemaker — keep last heading, try to re-acquire
+          aimBrg=tp.course;
+        }
+      }
+
+      // steer toward the chosen aim point
+      if(aimBrg!=null){
+        let d=((aimBrg-tp.course+540)%360)-180;
+        tp.course=(tp.course+Math.sign(d)*Math.min(Math.abs(d),TORP_TURN*mdt)+360)%360;
+      }
+      tp.x+=Math.sin(tp.course*DEG)*TSPEED*mdt;
+      tp.y+=Math.cos(tp.course*DEG)*TSPEED*mdt;
+
+      // detonation
+      if(enabled && G.enemyAlive){
+        const tgt=targetPosAt(G.truth,tt);
+        if(Math.hypot(tp.x-tgt.x,tp.y-tgt.y)<TORP_KILL){
+          tp.dead=true;tp.hit=true;G.enemyAlive=false;G.solved=true;G._enemyDeathPos={x:tgt.x,y:tgt.y};
+          logEvent('kill',`Torpedo ${tp.id} HIT — enemy SSN destroyed`,tgt.x,tgt.y,'own');
+          endGame(true,'ENEMY SUNK');return;
+        }
+      }
+    }
+    if(G.t-tp.t0>TORP_LIFE){tp.dead=true;logEvent('miss',`Torpedo ${tp.id} ran out`,tp.x,tp.y,'own');}
+  }
+  // enemy fires on schedule
+  if(G.enemyAlive && G.t>=G.nextEnemyFire){
+    const inbound=G.enemyTorps.filter(e=>!e.dead).length;
+    if(inbound<2)spawnEnemyTorp();
+    G.nextEnemyFire=G.t+DIFF[difficulty].fireEvery*(0.7+Math.random()*0.6);
+  }
+  // incoming torpedoes
+  for(const et of G.enemyTorps){
+    if(et.dead)continue;
+    let aim={x:G.own.x,y:G.own.y};
+    let blinded=false;
+    for(const cm of G.countermeasures){
+      if(cm.tExpire<G.t)continue;
+      if(cm.type==='decoy' && cm.works){if(Math.hypot(et.x-cm.x,et.y-cm.y)<3500)aim={x:cm.x,y:cm.y};}
+      else if(cm.type==='noise'){if(Math.hypot(et.x-cm.x,et.y-cm.y)<cm.r)blinded=true;}
+    }
+    const want=bearingOf(et.x,et.y,aim.x,aim.y);
+    let dd=((want-et.course+540)%360)-180;
+    const maxTurn=12*dt;
+    if(blinded)dd=0;
+    et.course=(et.course+Math.max(-maxTurn,Math.min(maxTurn,dd))+360)%360;
+    const micro=6,mdt=dt/micro;let closest=1e9;
+    for(let m=0;m<micro;m++){
+      et.x+=Math.sin(et.course*DEG)*et.speed*mdt;
+      et.y+=Math.cos(et.course*DEG)*et.speed*mdt;
+      closest=Math.min(closest,Math.hypot(et.x-G.own.x,et.y-G.own.y));
+    }
+    et.life-=dt;
+    // detonation logic: once the torpedo passes its closest point inside the near band, it goes off
+    const dist=Math.hypot(et.x-G.own.x,et.y-G.own.y);
+    if(et._closing===undefined)et._closing=true;
+    if(dist>et._lastDist+5)et._closing=false; // started opening range -> closest point passed
+    et._lastDist=dist;
+    if(closest<TORP_KILL){ // direct hit
+      et.dead=true;G.hp-=55;flashHit();
+      battleDamage('DIRECT HIT');
+      logEvent('hit',`DIRECT HIT — hull ${Math.max(0,G.hp)}%`,G.own.x,G.own.y,'enemy');
+      if(G.hp<=0){endGame(false,'BOAT LOST');return;}
+    } else if(closest<TORP_NEAR && !et._closing){ // close-aboard detonation as it passes
+      et.dead=true;const dmg=Math.round(12+(TORP_NEAR-closest)/TORP_NEAR*22);G.hp-=dmg;
+      battleDamage('CLOSE ABOARD');
+      logEvent('nearmiss',`Close-aboard blast — ${dmg}% damage`,G.own.x,G.own.y,'enemy');
+      if(G.hp<=0){endGame(false,'BOAT LOST');return;}
+    } else if(et.life<=0){et.dead=true;logEvent('miss','Enemy torpedo ran out',et.x,et.y,'enemy');}
+  }
+}
+
+/* battle-damage alerts for hits and close-aboard blasts */
+const DAMAGE_REPORTS=['Flooding in the engine room!','Burst hydraulic line aft!','Loss of electrical — shifting to battery!',
+  'Reactor scram — answering bells on the EPM!','Sonar dome casualty — degraded array!','Fire in the auxiliary machinery space!',
+  'Ruptured seawater pipe — bilge rising!','Lost the outboard — trim pump online!'];
+function battleDamage(kind){
+  const r=DAMAGE_REPORTS[Math.floor(Math.random()*DAMAGE_REPORTS.length)];
+  flashAlert(`‼ ${kind} — ${r}  ·  HULL ${Math.max(0,G.hp)}%`,'torp');
+  toast(`‼ ${kind}! ${r} Hull integrity ${Math.max(0,G.hp)}%.`);
+}
+
+function spawnEnemyTorp(){
+  const src=targetPosAt(G.truth,G.t);
+  const aimErr=(Math.random()*2-1)*(difficulty==='ace'?6:difficulty==='veteran'?14:24);
+  const course=(bearingOf(src.x,src.y,G.own.x,G.own.y)+aimErr+360)%360;
+  G.enemyTorps.push({x:src.x,y:src.y,course,speed:42*KN,life:TORP_LIFE*0.8,dead:false});
+  logEvent('efire','Enemy fired a torpedo',src.x,src.y,'enemy');
+}
+function flashHit(){toast("‼ HIT! Hull damage. Evade!");}
+
+function endGame(won,title){
+  G.over=true;G.solved=true;render();renderSonar();
+  G._won=won;
+  document.getElementById('rTitle').textContent=title||(won?'ENEMY SUNK':'BOAT LOST');
+  document.getElementById('rTitle').style.color=won?'#1aff9a':'#e8443a';
+  document.getElementById('rSub').textContent=won?'KILL CONFIRMED':'WE ARE LOST';
+  let body;
+  const used=G.boat.torps-G.torpLeft;
+  if(G._returned){body=`You broke contact and slipped away after ${Math.round(G.t)} min. The other boat is still out there.`;}
+  else if(won){body=`Clean kill in ${Math.round(G.t)} min with ${used} torpedo${used!==1?'es':''} expended. Hull at ${Math.max(0,G.hp)}%.`;}
+  else {body=`Your boat has been lost. Evade harder, use countermeasures sooner, and keep the firing geometry in your favor.`;}
+  document.getElementById('rBody').innerHTML=body;
+  setTimeout(()=>document.getElementById('result').classList.remove('hidden'),700);
+}
+function returnToBase(){
+  if(!G||G.over)return;
+  G._returned=true;
+  endGame(false,'BROKE CONTACT');
+}
+
+/* ================= AFTER-ACTION REPORT — cinematic poster replay ================= */
+const AAR={playing:false, t:0, dur:0, raf:null, last:0, camera:{cx:0,cy:0,scale:1,tcx:0,tcy:0,tscale:1}};
+let aarC,aarX;
+function openAAR(){
+  document.getElementById('result').classList.add('hidden');
+  const el=document.getElementById('aar');el.classList.remove('hidden');
+  aarC=document.getElementById('aarCanvas');aarX=aarC.getContext('2d');
+  aarResize();
+  // build timeline duration from frames
+  AAR.frames=G.frames;AAR.events=G.events;
+  AAR.dur=G.frames.length?G.frames[G.frames.length-1].t:1;
+  AAR.t=0;AAR.playing=true;AAR._finale=undefined;AAR._paperShown=false;
+  // compute world bounds for camera framing
+  let xs=[],ys=[];
+  for(const f of G.frames){xs.push(f.own.x,f.enemy.x);ys.push(f.own.y,f.enemy.y);
+    for(const tp of f.torps){xs.push(tp.x);ys.push(tp.y);}for(const tp of f.etorps){xs.push(tp.x);ys.push(tp.y);}}
+  AAR.bounds={minx:Math.min(...xs),maxx:Math.max(...xs),miny:Math.min(...ys),maxy:Math.max(...ys)};
+  // title card sequence
+  const tc=document.getElementById('aarTitleCard');tc.style.opacity='1';
+  document.getElementById('aarBanner').textContent='AFTER-ACTION REPORT';
+  const subEl=document.getElementById('aarSubCard');
+  if(G._returned)subEl.textContent='☆ BROKE CONTACT ☆';
+  else if(G._won)subEl.textContent='★ ENEMY SUBMARINE DESTROYED ★';
+  else subEl.textContent='☭ AMERICAN BOAT LOST ☭';
+  setTimeout(()=>{tc.style.opacity='0';},2600);
+  document.getElementById('aarPlay').textContent='❚❚';
+  AAR.last=performance.now();
+  cancelAnimationFrame(AAR.raf);aarLoop();
+}
+function closeAAR(){
+  AAR.playing=false;cancelAnimationFrame(AAR.raf);
+  document.getElementById('aar').classList.add('hidden');
+  document.getElementById('result').classList.remove('hidden');
+}
+
+/* ===== AAR NEWSPAPER: detailed, reactive war dispatch ===== */
+function openPaper(){
+  AAR.playing=false;document.getElementById('aarPlay').textContent='▶';
+  buildPaper();
+  const p=document.getElementById('paper');p.classList.remove('hidden');
+  const sheet=document.getElementById('paperSheet');
+  sheet.classList.remove('flyin');void sheet.offsetWidth; // restart animation
+  sheet.classList.add('flyin');
+}
+function closePaper(){document.getElementById('paper').classList.add('hidden');}
+function buildPaper(){
+  const won=G._won, ret=G._returned, boat=G.boat;
+  const torpsFired=G.boat.torps-G.torpLeft;
+  const hull=Math.max(0,G.hp);
+  const mins=Math.round(G.t);
+  const day=18+Math.floor(Math.random()*10);
+  const datel=['SOUTH CHINA SEA','TAIWAN STRAIT','PHILIPPINE SEA','WESTERN PACIFIC','LUZON STRAIT'][Math.floor(Math.random()*5)];
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const enemyName=pick(['the rogue boat','the hostile SSN','the intruder','the shadow','her unseen adversary']);
+  let lead, deck, stamp='';
+  if(ret){
+    stamp='NO CONTACT';
+    lead=pick(['HUNTER SLIPS INTO THE DEEP','SUBMARINE BREAKS OFF THE DUEL','A GHOST RETREATS INTO BLACK WATER']);
+    deck=pick([`${boat.name} steals away after a tense, fruitless stalk beneath the ${datel}`,`Both boats live to hunt another day as contact fades from the towed array`]);
+  } else if(won){
+    stamp='VICTORY';
+    lead=pick(['ENEMY SUBMARINE DESTROYED IN DUEL OF NERVES','SILENT KILL ENDS UNDERSEA KNIFE-FIGHT','ONE SHOT, ONE BOAT: THE HUNTER WINS','TORPEDO FINDS ITS MARK IN THE DARK']);
+    deck=pick([`${boat.name} wins a bearings-only knife fight in the ${datel}`,`A patient solution and a single salvo end ${enemyName} in ${mins} minutes`,`Passive sonar and steel nerves settle a duel ${datel.toLowerCase()} skippers will study for years`]);
+  } else {
+    stamp='LOSS';
+    lead=pick(['SUBMARINE LOST WITH ALL HANDS FEARED','THE HUNTER BECOMES THE HUNTED','SILENCE WHERE A BOAT ONCE RAN']);
+    deck=pick([`Contact with ${boat.name} lost following a torpedo engagement off ${datel}`,`${enemyName.replace(/^the /,'The ')} drew first blood in the ${datel}`]);
+  }
+  const paras=[];
+  paras.push(`<p class="drop">${pick(['In the small hours,','Deep beneath a flat calm,','Far from any shipping lane,'])} the nuclear attack submarine <b>${boat.name}</b> (${boat.hull}) crossed wakes with ${enemyName} in the ${datel}. Hearing only bearings on her passive arrays, she fought the entire action blind — a contest of patience, geometry, and nerve that naval officers call the purest form of undersea warfare.</p>`);
+  if(won && !ret)paras.push(`<p>The duel turned on a single firing solution painstakingly built from shifting bearings as ${boat.name} maneuvered for a baseline. ${torpsFired===1?'A lone weapon ran true.':`A spread of ${torpsFired} weapons went into the water,`} and ${enemyName} ${pick(['broke apart under the keel','vanished from every screen','never heard the one that found her'])}.</p>`);
+  if(!won && !ret)paras.push(`<p>Witnesses on the towed array describe a frantic final minute — countermeasures in the water, a hard turn, and then the unmistakable roar of a torpedo running hot. ${boat.name} ${pick(['could not shake it in time','had nowhere left to run'])}.</p>`);
+  if(ret)paras.push(`<p>For long minutes the two boats circled in the black, each straining to resolve the other's range. In the end ${boat.name} ${pick(['chose discretion','eased off the throttle and faded away','let the contact open and slipped into a thermal layer'])}, breaking contact rather than gambling on a half-built solution.</p>`);
+  paras.push(`<p>The boat reported hull integrity at <b>${hull}%</b> on conclusion. ${hull<60?'Damage-control parties fought flooding and electrical casualties throughout the engagement.':hull<100?'She took a jolt or two but answered all bells.':'She came through the action without a scratch.'}</p>`);
+  const dmgEvents=G.events.filter(e=>e.type==='hit'||e.type==='nearmiss');
+  let sidebar='';
+  if(dmgEvents.length){sidebar=`<h3>Damage Control Log</h3>`+dmgEvents.slice(0,3).map(e=>`<p>• ${e.text}</p>`).join('');}
+  const cols=`<div class="paper-cols">${paras.join('')}${sidebar}</div>`;
+  const date=`JUNE ${day}, 2026`;
+  document.getElementById('paperSheet').innerHTML=`
+    <div class="mast"><h1>THE NAVAL DISPATCH</h1>
+      <div class="sub"><span>VOL. CCVII · NO. ${40+Math.floor(Math.random()*50)}</span><span>${date} · ${datel}</span><span>PRICE 25¢</span></div></div>
+    <div class="lead">${lead}</div>
+    <div class="deck">${deck}</div>
+    ${cols}
+    ${stamp?`<div class="paper-stamp">${stamp}</div>`:''}`;
+}
+function aarResize(){if(!aarC)return;aarC.width=aarC.clientWidth;aarC.height=aarC.clientHeight;}
+
+function aarFrameAt(t){
+  // interpolate between recorded frames
+  const fr=AAR.frames;if(!fr.length)return null;
+  if(t<=fr[0].t)return fr[0];
+  if(t>=fr[fr.length-1].t)return fr[fr.length-1];
+  let i=0;while(i<fr.length-1 && fr[i+1].t<t)i++;
+  const a=fr[i],b=fr[i+1];const u=(t-a.t)/Math.max(1e-6,(b.t-a.t));
+  const lerp=(p,q)=>p+(q-p)*u;
+  return {t,
+    own:{x:lerp(a.own.x,b.own.x),y:lerp(a.own.y,b.own.y),c:a.own.c},
+    enemy:{x:lerp(a.enemy.x,b.enemy.x),y:lerp(a.enemy.y,b.enemy.y),c:a.enemy.c,alive:b.enemy.alive},
+    hp:b.hp, torps:b.torps, etorps:b.etorps, cms:b.cms};
+}
+
+function aarLoop(){
+  const now=performance.now();const dt=(now-AAR.last)/1000;AAR.last=now;
+  if(AAR.playing){
+    // adaptive base rate: aim ~20s total replay regardless of game length, min 1.0
+    const baseRate=Math.max(1.0, AAR.dur/20);
+    let rate=baseRate;
+    for(const e of AAR.events){
+      if((e.type==='kill'||e.type==='hit'||e.type==='fire'||e.type==='efire')&&Math.abs(e.t-AAR.t)<2.0){
+        rate=Math.min(rate, baseRate*0.3); // dramatic slow-mo near key events
+      }
+    }
+    AAR.t+=dt*rate;
+    if(AAR.t>=AAR.dur){AAR.t=AAR.dur;AAR.playing=false;document.getElementById('aarPlay').textContent='▶';
+      // end of replay — let the final frame breathe, then spiral the dispatch in
+      if(!AAR._paperShown){AAR._paperShown=true;setTimeout(()=>{if(!document.getElementById('aar').classList.contains('hidden'))openPaper();},900);}
+    }
+  }
+  drawAAR();
+  AAR.raf=requestAnimationFrame(aarLoop);
+}
+
+function aarWorldToScreen(x,y,cam,W,H){
+  return [W/2+(x-cam.cx)*cam.scale, H/2-(y-cam.cy)*cam.scale];
+}
+function drawAAR(){
+  if(!aarX)return;const W=aarC.width,H=aarC.height;
+  const fr=aarFrameAt(AAR.t);if(!fr)return;
+  // --- camera: steady wide framing; only push IN for the final climactic moment ---
+  // identify the climactic event: the kill, else the last missile, else last fire
+  if(AAR._finale===undefined){
+    const kill=AAR.events.filter(e=>e.type==='kill').pop();
+    const lastMissile=AAR.events.filter(e=>e.type==='missile').pop();
+    const lastFire=AAR.events.filter(e=>e.type==='fire').pop();
+    AAR._finale=kill||lastMissile||lastFire||null;
+  }
+  const fin=AAR._finale;
+  const finaleNow = fin && AAR.t>=fin.t-1.2 && AAR.t-fin.t<2.4;
+  let camx=(fr.own.x+fr.enemy.x)/2, camy=(fr.own.y+fr.enemy.y)/2;
+  if(finaleNow){camx=(camx+fin.x*2.5)/3.5; camy=(camy+fin.y*2.5)/3.5;}
+  const midx=camx, midy=camy;
+  const sep=Math.hypot(fr.own.x-fr.enemy.x,fr.own.y-fr.enemy.y);
+  const b=AAR.bounds;
+  const fitScale=Math.min(W/((b.maxx-b.minx)+5000),H/((b.maxy-b.miny)+5000));
+  const closeScale=Math.min(W/(sep+5000),H/(sep+5000));
+  const tScale=finaleNow?Math.min(closeScale*1.6,0.055):fitScale;
+  const cam=AAR.camera;
+  cam.cx+=(midx-cam.cx)*0.07; cam.cy+=(midy-cam.cy)*0.07;
+  cam.scale+=(tScale-cam.scale)*(finaleNow?0.08:0.05);
+  if(!isFinite(cam.scale)||cam.scale<=0)cam.scale=fitScale;
+
+  // --- ocean backdrop (poster-art): warm parchment sea w/ rolling tone ---
+  const grd=aarX.createLinearGradient(0,0,0,H);
+  grd.addColorStop(0,'#1d3550');grd.addColorStop(0.5,'#24506e');grd.addColorStop(1,'#163048');
+  aarX.fillStyle=grd;aarX.fillRect(0,0,W,H);
+  // engraved wave lines
+  aarX.strokeStyle='rgba(201,161,50,0.07)';aarX.lineWidth=1;
+  for(let y=0;y<H;y+=22){aarX.beginPath();for(let x=0;x<=W;x+=12){const yy=y+Math.sin((x*0.03)+(y*0.1)+AAR.t)*3;x?aarX.lineTo(x,yy):aarX.moveTo(x,yy);}aarX.stroke();}
+  // sunburst behind the action (poster motif)
+  drawAARSunburst(W/2,H*0.42,Math.max(W,H));
+
+  // --- tracks up to current time (both boats) ---
+  drawAARTrack('own', '#5a82b8', cam,W,H);
+  drawAARTrack('enemy', '#e0202a', cam,W,H);
+  // torpedo trails
+  drawAARTorps(fr,cam,W,H);
+  // countermeasures — distinct icons: decoy = concentric echo rings, noise = jagged jam burst
+  for(const cm of (fr.cms||[])){const [x,y]=aarWorldToScreen(cm.x,cm.y,cam,W,H);
+    if(cm.type==='decoy'){
+      aarX.strokeStyle='rgba(90,150,210,0.85)';aarX.lineWidth=2;
+      for(let r=5;r<=13;r+=4){aarX.globalAlpha=0.8-r*0.04;aarX.beginPath();aarX.arc(x,y,r,0,7);aarX.stroke();}
+      aarX.globalAlpha=1;aarX.fillStyle='#5a9ad2';aarX.beginPath();aarX.arc(x,y,2.5,0,7);aarX.fill();
+    } else {
+      aarX.strokeStyle='rgba(230,180,60,0.85)';aarX.lineWidth=2;aarX.beginPath();
+      for(let i=0;i<12;i++){const a=i/12*Math.PI*2,rr=i%2?6:13;const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;i?aarX.lineTo(px,py):aarX.moveTo(px,py);}
+      aarX.closePath();aarX.stroke();
+    }}
+
+  // --- the two boats as poster-art icons ---
+  const [oxx,oyy]=aarWorldToScreen(fr.own.x,fr.own.y,cam,W,H);
+  const [exx,eyy]=aarWorldToScreen(fr.enemy.x,fr.enemy.y,cam,W,H);
+  if(fr.enemy.alive!==false)drawPosterSub(exx,eyy,fr.enemy.c,'prc');
+  drawPosterSub(oxx,oyy,fr.own.c,'us');
+
+  // --- event captions + POP-ART callouts ---
+  let activeEvent=null;
+  const capWin=Math.max(2.2, AAR.dur*0.08);
+  for(const e of AAR.events){if(AAR.t>=e.t && AAR.t-e.t<capWin){activeEvent=e;}}
+  const cap=document.getElementById('aarCaption');
+  if(activeEvent){cap.textContent=activeEvent.text;cap.className='aar-caption show '+(activeEvent.side==='enemy'?'prc':'us');}
+  else {cap.className='aar-caption';}
+  // comic burst words for action events (last ~1.2s)
+  for(const e of AAR.events){
+    const age=AAR.t-e.t;
+    if(age<0 || age>1.2)continue;
+    const word={kill:'BOOM!',hit:'WHAM!',fire:'FIRE!',efire:'INCOMING!',missile:'LAUNCH!',start:'CONTACT!',order:'RELEASE!',
+                decoy:'DECOY!',noise:'JAM!',acq:'LOCK ON!'}[e.type];
+    if(!word)continue;
+    const col={decoy:'#3a8cd0',noise:'#e0b43c',acq:'#ff5a46'}[e.type] || (e.side==='enemy'?'#e0202a':(e.type==='kill'?'#ffcc00':'#4a8cd0'));
+    const [fx,fy]=aarWorldToScreen(e.x,e.y,cam,W,H);
+    drawComicBurst(fx,fy,word,age,col);
+  }
+
+  // scrub + clock UI
+  const scrub=document.getElementById('aarScrub');
+  if(document.activeElement!==scrub)scrub.value=Math.round(AAR.t/AAR.dur*1000);
+  document.getElementById('aarClock').textContent=`${String(Math.floor(AAR.t/60)).padStart(2,'0')}:${String(Math.round(AAR.t)%60).padStart(2,'0')}`;
+}
+/* pop-art comic burst: jagged star bubble + bold word + halftone dots */
+function drawComicBurst(x,y,word,age,col){
+  const ctx=aarX;const pop=age<0.18?age/0.18:1; // pop-in scale
+  const fade=age>0.9?(1.2-age)/0.3:1;
+  const sc=(0.7+pop*0.5)* (1+ (word.length>5?0:0.1));
+  ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,fade));
+  ctx.translate(x,y-10);ctx.rotate(-0.12);ctx.scale(sc,sc);
+  // halftone dot field behind
+  ctx.fillStyle='rgba(20,16,10,0.18)';
+  for(let i=-3;i<=3;i++)for(let j=-2;j<=2;j++){ctx.beginPath();ctx.arc(i*12,j*12,1.6,0,7);ctx.fill();}
+  // jagged starburst bubble
+  const spikes=12,R=46,r=33;
+  ctx.beginPath();
+  for(let i=0;i<spikes*2;i++){const a=i/(spikes*2)*Math.PI*2;const rr=i%2?r:R;
+    const px=Math.cos(a)*rr, py=Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();
+  ctx.fillStyle=col;ctx.fill();
+  ctx.lineWidth=3;ctx.strokeStyle='#14110a';ctx.stroke();
+  // inner ring
+  ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,255,255,0.6)';ctx.beginPath();
+  for(let i=0;i<spikes*2;i++){const a=i/(spikes*2)*Math.PI*2;const rr=(i%2?r:R)*0.78;
+    const px=Math.cos(a)*rr, py=Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.closePath();ctx.stroke();
+  // the word
+  ctx.font='900 26px "Playfair Display", "Special Elite", serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#fff';ctx.lineWidth=4;ctx.strokeStyle='#14110a';
+  ctx.strokeText(word,0,0);ctx.fillText(word,0,0);
+  ctx.restore();
+}
+function drawAARSunburst(cx,cy,R){
+  aarX.save();aarX.globalAlpha=0.12;
+  for(let i=0;i<24;i++){const a=i/24*Math.PI*2 + AAR.t*0.02;
+    aarX.fillStyle=i%2?'#c9a132':'#e8c860';
+    aarX.beginPath();aarX.moveTo(cx,cy);
+    aarX.lineTo(cx+Math.cos(a-0.06)*R,cy+Math.sin(a-0.06)*R);
+    aarX.lineTo(cx+Math.cos(a+0.06)*R,cy+Math.sin(a+0.06)*R);aarX.closePath();aarX.fill();}
+  aarX.restore();
+}
+function drawAARTrack(side,col,cam,W,H){
+  const pts=AAR.frames.filter(f=>f.t<=AAR.t).map(f=>side==='own'?f.own:f.enemy);
+  if(side==='enemy'){ // only show enemy track up to its death
+  }
+  if(pts.length<2)return;
+  aarX.strokeStyle=col;aarX.lineWidth=3;aarX.globalAlpha=0.85;
+  aarX.beginPath();pts.forEach((p,i)=>{const [x,y]=aarWorldToScreen(p.x,p.y,cam,W,H);i?aarX.lineTo(x,y):aarX.moveTo(x,y);});aarX.stroke();
+  aarX.globalAlpha=1;
+  // dashed leading edge glow
+}
+function drawAARTorps(fr,cam,W,H){
+  for(const tp of (fr.torps||[])){const [x,y]=aarWorldToScreen(tp.x,tp.y,cam,W,H);
+    drawPosterTorp(x,y,tp.c||0,'#f5d24a','#8a6a10');}
+  for(const tp of (fr.etorps||[])){const [x,y]=aarWorldToScreen(tp.x,tp.y,cam,W,H);
+    drawPosterTorp(x,y,tp.c||0,'#ff6a4a','#7a1404');}
+}
+/* poster-art torpedo: wake trail + elongated body, nose, cruciform fins */
+function drawPosterTorp(x,y,course,col,edge){
+  const c=course*DEG;
+  // foamy wake trail behind
+  aarX.strokeStyle=col;aarX.globalAlpha=0.35;aarX.lineWidth=3;
+  aarX.beginPath();aarX.moveTo(x,y);aarX.lineTo(x-Math.sin(c)*30,y+Math.cos(c)*30);aarX.stroke();aarX.globalAlpha=1;
+  aarX.save();aarX.translate(x,y);aarX.rotate(course*DEG);aarX.scale(1.5,1.5);
+  aarX.shadowColor=col;aarX.shadowBlur=8;
+  aarX.fillStyle=col;aarX.strokeStyle=edge;aarX.lineWidth=1.2;
+  // body (nose points in travel dir = up)
+  aarX.beginPath();
+  aarX.moveTo(0,-9);
+  aarX.bezierCurveTo(2.4,-7, 2.4,5, 1.8,7);
+  aarX.lineTo(-1.8,7);
+  aarX.bezierCurveTo(-2.4,5, -2.4,-7, 0,-9);
+  aarX.closePath();aarX.fill();aarX.stroke();
+  aarX.shadowBlur=0;
+  // nose band
+  aarX.strokeStyle=edge;aarX.lineWidth=0.7;aarX.beginPath();aarX.moveTo(-1.8,-4);aarX.lineTo(1.8,-4);aarX.stroke();
+  // cruciform tail fins
+  aarX.fillStyle=col;
+  aarX.beginPath();aarX.moveTo(-1.8,7);aarX.lineTo(-4,10);aarX.lineTo(-1,8.5);aarX.closePath();
+  aarX.moveTo(1.8,7);aarX.lineTo(4,10);aarX.lineTo(1,8.5);aarX.closePath();
+  aarX.moveTo(0,7.5);aarX.lineTo(0,11);aarX.lineTo(0.8,8.5);aarX.closePath();aarX.fill();
+  aarX.restore();
+}
+/* poster-art submarine — US war-bond style (navy/cream/gold) or PRC propaganda (red/gold) */
+function drawPosterSub(x,y,course,style){
+  const us=style==='us';
+  const hull=us?'#f2e4c4':'#f7d96a', edge=us?'#1d3a5f':'#7a0f0f', accent=us?'#d9a738':'#f0c020', sailc=us?'#2a4f7a':'#c81f1f';
+  aarX.save();aarX.translate(x,y);
+  aarX.shadowColor=us?'rgba(217,167,56,0.7)':'rgba(240,192,32,0.7)';aarX.shadowBlur=18;
+  aarX.rotate(course*DEG);aarX.scale(1.6,1.6);
+  // long teardrop hull
+  aarX.fillStyle=hull;aarX.strokeStyle=edge;aarX.lineWidth=1.5;
+  aarX.beginPath();
+  aarX.moveTo(0,-22);aarX.bezierCurveTo(6,-16,6.4,6,4.4,14);
+  aarX.bezierCurveTo(3.4,19,2,22,0,23);
+  aarX.bezierCurveTo(-2,22,-3.4,19,-4.4,14);aarX.bezierCurveTo(-6.4,6,-6,-16,0,-22);
+  aarX.closePath();aarX.fill();aarX.stroke();
+  aarX.shadowBlur=0;
+  // hull plating lines
+  aarX.strokeStyle=edge;aarX.globalAlpha=0.35;aarX.lineWidth=0.6;
+  for(const yy of [-10,-3,6]){aarX.beginPath();aarX.moveTo(-4.6,yy);aarX.lineTo(4.6,yy);aarX.stroke();}
+  aarX.globalAlpha=1;
+  // sail (conning tower), streamlined
+  aarX.fillStyle=sailc;
+  aarX.beginPath();aarX.moveTo(-2.8,-7);aarX.lineTo(2.8,-7);aarX.lineTo(2.4,3);aarX.lineTo(-2.4,3);aarX.closePath();aarX.fill();
+  // sailplanes (dive planes)
+  aarX.strokeStyle=sailc;aarX.lineWidth=1.6;aarX.beginPath();aarX.moveTo(-5,-3);aarX.lineTo(5,-3);aarX.stroke();
+  // accent star / circle on the sail
+  aarX.fillStyle=accent;
+  if(us){aarX.beginPath();for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5;aarX.lineTo(Math.cos(a)*2.6,-2+Math.sin(a)*2.6);}aarX.closePath();aarX.fill();}
+  else {aarX.beginPath();aarX.arc(0,-2,2.2,0,7);aarX.fill();}
+  // stern rudder + screw
+  aarX.strokeStyle=edge;aarX.lineWidth=1;aarX.beginPath();aarX.moveTo(0,20);aarX.lineTo(0,24);aarX.stroke();
+  aarX.beginPath();aarX.moveTo(-2.6,22);aarX.lineTo(2.6,22);aarX.stroke();
+  // bow chevron
+  aarX.fillStyle=edge;aarX.beginPath();aarX.moveTo(0,-18);aarX.lineTo(2.6,-13);aarX.lineTo(-2.6,-13);aarX.closePath();aarX.fill();
+  aarX.restore();
+}
+
+function aarScrubTo(v){
+  AAR.t=v/1000*AAR.dur;AAR.playing=false;document.getElementById('aarPlay').textContent='▶';
+  drawAAR();
+}
+function aarTogglePlay(){
+  if(AAR.t>=AAR.dur)AAR.t=0;
+  AAR.playing=!AAR.playing;
+  document.getElementById('aarPlay').textContent=AAR.playing?'❚❚':'▶';
+  AAR.last=performance.now();
+}
+
+function updateWeapons(){
+  document.getElementById('torpCount').textContent=G.torpLeft;
+  document.getElementById('decoyCount').textContent=G.decoyLeft;
+  document.getElementById('noiseCount').textContent=G.noiseLeft;
+  const hf=document.getElementById('hfWarn');
+  const inc=G.enemyTorps.filter(e=>!e.dead).length;
+  hf.textContent=inc>0?`⚠ ${inc} INBOUND`:'';
+}
+function updateStepUI(){
+  document.querySelectorAll('#stepToggle .stp').forEach(b=>b.classList.toggle('sel',+b.dataset.s===stepMin));
+  const ab=document.getElementById('advanceBtn');if(ab)ab.textContent=`▶ ADV ${stepMin}`;
+}
+
+/* ---------- solution ---------- */
+function solToTrack(sol){
+  const last=G.obs[G.obs.length-1];const lb=last.bearing*DEG;
+  const tx=last.x+Math.sin(lb)*sol.rng, ty=last.y+Math.cos(lb)*sol.rng;
+  const speed=sol.speedKn*KN, c=sol.course*DEG;
+  const vx=Math.sin(c)*speed, vy=Math.cos(c)*speed;
+  return {x0:tx-vx*last.t,y0:ty-vy*last.t,course:sol.course,speed};
+}
+function fit(){
+  const rms=G.obs.length?rmsError(solToTrack(G.sol),G.obs):99;
+  const score=Math.max(0,Math.min(100,100*Math.exp(-rms/3)));
+  const fill=document.getElementById('matchFill'),lab=document.getElementById('matchLabel');
+  fill.style.width=score+'%';
+  const col=score>85?'#1aff9a':score>55?'#e0a838':'#e8443a';
+  fill.style.background=col;lab.style.color=col;
+  // count distinct headings (legs) to tell player to maneuver
+  if(G.obs.length<3)lab.textContent='need a turn + bearings';
+  else lab.textContent=score>85?`GOOD FIT ${rms.toFixed(2)}°`:score>55?`CLOSE ${rms.toFixed(2)}°`:`POOR ${rms.toFixed(1)}°`;
+  G._score=score;
+}
+function snap(){
+  if(G.obs.length<3){toast("Maneuver onto a <b>new heading</b> and gather more bearings first.");return;}
+  const f=bestFit(G.obs);if(!f){toast("Weak geometry — turn harder for a wider baseline.");return;}
+  const last=G.obs[G.obs.length-1];const p=targetPosAt(f,last.t);
+  G.sol.rng=Math.max(300,Math.hypot(p.x-last.x,p.y-last.y));
+  G.sol.course=((f.course%360)+360)%360;G.sol.speedKn=f.speed/KN;
+  syncSol();fit();render();toast("Snapped to best fit. Refine or FIRE.");
+}
+function syncSol(){
+  document.getElementById('rngS').value=Math.round(G.sol.rng);
+  document.getElementById('crsS').value=Math.round(G.sol.course);
+  document.getElementById('spdS').value=Math.round(G.sol.speedKn);
+  document.getElementById('rngV').textContent=Math.round(G.sol.rng)+'y';
+  document.getElementById('crsV').textContent=String(Math.round(G.sol.course)).padStart(3,'0')+'°';
+  document.getElementById('spdV').textContent=Math.round(G.sol.speedKn)+'kn';
+}
+function updateReadouts(){
+  document.getElementById('clock').textContent=`${String(Math.floor(G.t/60)).padStart(2,'0')}:${String(Math.round(G.t)%60).padStart(2,'0')}`;
+  document.getElementById('obsCount').textContent=G.obs.length+' bearings';
+  const last=G.obs[G.obs.length-1];
+  document.getElementById('sphereBrg').textContent='BRG '+(last?String(Math.round(last.bearing)).padStart(3,'0'):'—');
+}
+function toast(m){document.getElementById('toast').innerHTML=m;}
+
+/* ---------- MAP rendering ---------- */
+function resize(){
+  mapC.width=mapC.clientWidth;mapC.height=mapC.clientHeight;W=mapC.width;H=mapC.height;
+  sphereC.width=sphereC.clientWidth;sphereC.height=sphereC.clientHeight;
+  hfC.width=hfC.clientWidth;hfC.height=hfC.clientHeight;
+}
+function autoView(){
+  let pts=G.ownTrack.map(p=>[p.x,p.y]);
+  const last=G.obs[G.obs.length-1];
+  if(last){const sp=targetPosAt(solToTrack(G.sol),G.t);pts.push([sp.x,sp.y]);}
+  if(G.solved){const tp=targetPosAt(G.truth,G.t);pts.push([tp.x,tp.y]);}
+  pts.push([G.own.x,G.own.y]);
+  let minx=Math.min(...pts.map(p=>p[0])),maxx=Math.max(...pts.map(p=>p[0]));
+  let miny=Math.min(...pts.map(p=>p[1])),maxy=Math.max(...pts.map(p=>p[1]));
+  const pad=3000;minx-=pad;maxx+=pad;miny-=pad;maxy+=pad;
+  view.scale=Math.min(W/(maxx-minx),H/(maxy-miny))*0.9;
+  view.cx=(minx+maxx)/2;view.cy=(miny+maxy)/2;
+}
+function w2s(x,y){return [W/2+(x-view.cx)*view.scale,H/2-(y-view.cy)*view.scale];}
+function s2w(px,py){return [view.cx+(px-W/2)/view.scale,view.cy-(py-H/2)/view.scale];}
+
+function render(){
+  if(!G)return;const ctx=mapX;ctx.clearRect(0,0,W,H);
+  // grid
+  ctx.strokeStyle='rgba(26,90,60,0.22)';ctx.lineWidth=1;
+  const step=2000*view.scale;
+  if(step>8){const ox=((W/2-view.cx*view.scale)%step+step)%step, oy=((H/2+view.cy*view.scale)%step+step)%step;
+    for(let x=ox;x<W;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=oy;y<H;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}}
+  // bearing lines
+  G.obs.forEach((o,i)=>{const [sx,sy]=w2s(o.x,o.y);const b=o.bearing*DEG;const len=60000;
+    const [px,py]=w2s(o.x+Math.sin(b)*len,o.y+Math.cos(b)*len);const fresh=i===G.obs.length-1;
+    ctx.strokeStyle=fresh?'rgba(26,255,154,0.9)':'rgba(26,255,154,0.22)';ctx.lineWidth=fresh?2:1;
+    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(px,py);ctx.stroke();});
+  // own track
+  ctx.strokeStyle='#4ad0ff';ctx.lineWidth=2.5;ctx.beginPath();
+  G.ownTrack.forEach((p,i)=>{const [x,y]=w2s(p.x,p.y);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+  // adjustable track dots — each bearing observation point
+  G._dotHandles=[];
+  G.obs.forEach((o,i)=>{const [x,y]=w2s(o.x,o.y);
+    ctx.fillStyle=i===G._selDot?'#ffd24a':'#4ad0ff';
+    ctx.beginPath();ctx.arc(x,y,i===G._selDot?5:3.5,0,7);ctx.fill();
+    if(i===G._selDot){ctx.strokeStyle='#ffd24a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.stroke();}
+    G._dotHandles.push([x,y,i]);});
+  // solution dashed track + GHOST BOAT silhouette
+  if(G.obs.length>=1 && G.solMode==='solution'){const tr=solToTrack(G.sol);
+    const a=targetPosAt(tr,0),b=targetPosAt(tr,G.t);
+    const [ax,ay]=w2s(a.x,a.y),[bx,by]=w2s(b.x,b.y);
+    ctx.strokeStyle='#ffd24a';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();ctx.setLineDash([]);
+    const sp=targetPosAt(tr,G.t);const [spx,spy]=w2s(sp.x,sp.y);
+    // ghost submarine silhouette oriented on solution course
+    ctx.globalAlpha=0.55;drawSub(ctx,spx,spy,G.sol.course,'#ffe89a',1.1);ctx.globalAlpha=1;
+    ctx.strokeStyle='#ffd24a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(spx,spy,12,0,7);ctx.stroke();
+    G._handle=[spx,spy];}
+  else G._handle=null;
+  // true target
+  if(G.solved && G.enemyAlive===false){const tp=G._enemyDeathPos||targetPosAt(G.truth,G.t);const [tx,ty]=w2s(tp.x,tp.y);
+    drawSub(ctx,tx,ty,G.truth.course,'#e8443a',1);}
+  // countermeasures
+  for(const cm of G.countermeasures){if(cm.tExpire<G.t)continue;
+    const [cx,cy]=w2s(cm.x,cm.y);
+    if(cm.type==='decoy'){ctx.strokeStyle='#4ad0ff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.stroke();
+      ctx.fillStyle='#4ad0ff';ctx.font='8px monospace';ctx.fillText('DCY',cx+7,cy+3);}
+    else{ctx.strokeStyle='rgba(255,210,74,0.5)';ctx.lineWidth=1.5;ctx.setLineDash([2,3]);
+      ctx.beginPath();ctx.arc(cx,cy,(cm.r||1200)*view.scale,0,7);ctx.stroke();ctx.setLineDash([]);}}
+  // friendly torpedoes — yellow, with travel tail; pulsing ring when seeker is ACTIVE
+  for(const tp of G.torps){if(tp.dead)continue;const [tx,ty]=w2s(tp.x,tp.y);
+    const c=tp.course*DEG;
+    ctx.strokeStyle='rgba(255,210,74,0.45)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-Math.sin(c)*16,ty+Math.cos(c)*16);ctx.stroke();
+    if(tp.acquired){ // active seeker — pinging ring
+      const pulse=(Math.sin(G.t*6+tp.id)*0.5+0.5);
+      ctx.strokeStyle=`rgba(255,90,70,${0.35+0.4*pulse})`;ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(tx,ty,9+pulse*7,0,7);ctx.stroke();
+      ctx.fillStyle='#ff5a46';ctx.font='8px monospace';ctx.fillText('ACTIVE',tx+10,ty-8);
+      drawTorp(ctx,tx,ty,tp.course,'#ff7a4a');
+    } else drawTorp(ctx,tx,ty,tp.course,'#ffd24a');}
+  // enemy torpedoes (incoming) — red, with travel tail
+  for(const et of G.enemyTorps){if(et.dead)continue;const [tx,ty]=w2s(et.x,et.y);
+    const c=et.course*DEG;
+    ctx.strokeStyle='rgba(232,68,58,0.55)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-Math.sin(c)*18,ty+Math.cos(c)*18);ctx.stroke();
+    drawTorp(ctx,tx,ty,et.course,'#e8443a');}
+  // FIRING BEARING LINE (bearing mode) — shows where a bearing shot will run
+  if(G.solMode==='bearing'){
+    const brg=(+document.getElementById('brgInput').value||0)*DEG;
+    const [ox0,oy0]=w2s(G.own.x,G.own.y);
+    const far=60000;const [bx,by]=w2s(G.own.x+Math.sin(brg)*far,G.own.y+Math.cos(brg)*far);
+    ctx.strokeStyle='rgba(232,68,58,0.85)';ctx.lineWidth=2;ctx.setLineDash([10,6]);
+    ctx.beginPath();ctx.moveTo(ox0,oy0);ctx.lineTo(bx,by);ctx.stroke();ctx.setLineDash([]);
+    // label
+    ctx.fillStyle='#e8443a';ctx.font='11px monospace';
+    ctx.fillText(String(Math.round(+document.getElementById('brgInput').value||0)).padStart(3,'0'),(ox0+bx)/2,(oy0+by)/2);
+  }
+  // own sub
+  const [ox,oy]=w2s(G.own.x,G.own.y);drawSub(ctx,ox,oy,G.own.course,'#4ad0ff',1.2);
+  // damage ring
+  if(G.hp<100){ctx.strokeStyle=`rgba(232,68,58,${(100-G.hp)/100})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox,oy,16,0,7);ctx.stroke();}
+}
+/* surface ship icon for convoy */
+function drawShip(ctx,x,y,course,col){
+  ctx.save();ctx.translate(x,y);ctx.rotate(course*DEG);
+  ctx.fillStyle=col;ctx.strokeStyle='rgba(2,10,7,0.9)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(4,-4);ctx.lineTo(4,10);ctx.lineTo(-4,10);ctx.lineTo(-4,-4);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(2,10,7,0.6)';ctx.fillRect(-2.5,-2,5,7);
+  ctx.restore();
+}
+/* clearer submarine icon: elongated hull, rounded stern, pointed bow, prominent sail + bow indicator */
+function drawSub(ctx,x,y,course,col,scale){
+  scale=(scale||1)*1.5;ctx.save();ctx.translate(x,y);ctx.rotate(course*DEG);ctx.scale(scale,scale);
+  // hull glow
+  ctx.shadowColor=col;ctx.shadowBlur=7;
+  ctx.fillStyle=col;ctx.strokeStyle='rgba(2,10,7,0.95)';ctx.lineWidth=1.2;
+  // long teardrop hull (pointed bow, tapered stern)
+  ctx.beginPath();
+  ctx.moveTo(0,-20);                            // bow tip
+  ctx.bezierCurveTo(5.2,-15, 5.6,4, 4.2,12);     // starboard swell
+  ctx.bezierCurveTo(3.4,17, 2,20, 0,21);         // starboard quarter to stern
+  ctx.bezierCurveTo(-2,20, -3.4,17, -4.2,12);    // port quarter
+  ctx.bezierCurveTo(-5.6,4, -5.2,-15, 0,-20);    // port swell back to bow
+  ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;
+  // deck centerline
+  ctx.strokeStyle='rgba(2,10,7,0.45)';ctx.lineWidth=0.7;ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(0,18);ctx.stroke();
+  // hull plating lines
+  ctx.strokeStyle='rgba(2,10,7,0.3)';ctx.lineWidth=0.5;
+  for(const yy of [-9,-2,5]){ctx.beginPath();ctx.moveTo(-4.4,yy);ctx.lineTo(4.4,yy);ctx.stroke();}
+  // sail (conning tower) — streamlined block
+  ctx.fillStyle='rgba(2,12,8,0.9)';
+  ctx.beginPath();ctx.moveTo(-2.8,-6);ctx.lineTo(2.8,-6);ctx.lineTo(2.4,3);ctx.lineTo(-2.4,3);ctx.closePath();ctx.fill();
+  ctx.fillStyle=col;ctx.fillRect(-2,-5,4,7);
+  // sailplanes (dive planes on the sail)
+  ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-4.5,-2);ctx.lineTo(4.5,-2);ctx.stroke();
+  // periscope/masts
+  ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(0,-11);ctx.stroke();
+  // stern rudder + screw hint
+  ctx.strokeStyle='rgba(2,10,7,0.6)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,18);ctx.lineTo(0,22);ctx.stroke();
+  ctx.strokeStyle=col;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-2.6,20);ctx.lineTo(2.6,20);ctx.stroke();
+  // bow chevron (direction)
+  ctx.fillStyle='rgba(2,10,7,0.65)';ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(2.6,-11);ctx.lineTo(-2.6,-11);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+/* torpedo icon: small cylinder with nose + wake fins, pointed in travel direction */
+function drawTorp(ctx,x,y,course,col){
+  ctx.save();ctx.translate(x,y);ctx.rotate(course*DEG);
+  ctx.shadowColor=col;ctx.shadowBlur=5;
+  ctx.fillStyle=col;ctx.strokeStyle='rgba(2,10,7,0.95)';ctx.lineWidth=0.8;
+  // elongated cylindrical body with rounded nose (pointing up = travel dir)
+  ctx.beginPath();
+  ctx.moveTo(0,-11);                       // nose tip
+  ctx.bezierCurveTo(2.2,-9, 2.2,6, 1.8,8); // starboard side
+  ctx.lineTo(-1.8,8);                       // tail
+  ctx.bezierCurveTo(-2.2,6, -2.2,-9, 0,-11);// port back to nose
+  ctx.closePath();ctx.fill();ctx.stroke();
+  // nose band
+  ctx.strokeStyle='rgba(2,10,7,0.5)';ctx.lineWidth=0.6;
+  ctx.beginPath();ctx.moveTo(-1.8,-5);ctx.lineTo(1.8,-5);ctx.stroke();
+  // tail fins (cruciform)
+  ctx.fillStyle=col;
+  ctx.beginPath();ctx.moveTo(-1.8,8);ctx.lineTo(-4,11);ctx.lineTo(-1,9.5);ctx.closePath();
+  ctx.moveTo(1.8,8);ctx.lineTo(4,11);ctx.lineTo(1,9.5);ctx.closePath();
+  ctx.moveTo(0,8.5);ctx.lineTo(0,12);ctx.lineTo(0.8,9.5);ctx.closePath();ctx.fill();
+  // propeller wash
+  ctx.strokeStyle=col;ctx.globalAlpha=0.5;ctx.lineWidth=0.6;
+  ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(0,13);ctx.stroke();ctx.globalAlpha=1;
+  ctx.shadowBlur=0;ctx.restore();
+}
+
+/* ---------- DUAL HORIZONTAL WATERFALL SONAR ---------- */
+function renderSonar(){
+  paintWaterfall(sphereX, sphereC, G.sphereHist, false);
+  paintWaterfall(hfX, hfC, G.hfHist, true);
+}
+// deterministic pseudo-noise so static doesn't reflow every frame
+function srnd(a){let x=Math.sin(a*12.9898)*43758.5453;return x-Math.floor(x);}
+function paintWaterfall(ctx, cv, hist, isHF){
+  const w=cv.width,h=cv.height;
+  ctx.fillStyle='#020a06';ctx.fillRect(0,0,w,h);
+  const left=36, top=2, right=w-6, bottom=h-13;
+  const BW=right-left;
+  if(!G){ctx.fillStyle='#2a5a44';ctx.font='9px monospace';ctx.fillText('— standby —',left+8,(top+bottom)/2);return;}
+  // HEAD-RELATIVE axis: own heading sits at the CENTER of the gram.
+  // x for a relative bearing in [-180,+180]; absolute bearing -> relative via own.course.
+  const relToX = rel => left + ((rel+180)/360)*BW;
+  const absToX = abs => relToX(((abs-G.own.course+540)%360)-180);
+  const tMax=G.t, tWin=Math.max(16,Math.min(60,tMax||16));
+  const rows=hist.filter(r=>r.t>=tMax-tWin);
+  const rowH=Math.max(2,(bottom-top)/Math.max(rows.length,1));
+  // --- waterfall rows: green static noise + bright traces, newest at TOP ---
+  rows.forEach((row,ri)=>{
+    const y=top + (1-(row.t-(tMax-tWin))/tWin)*(bottom-top);
+    const baseNoise=row.noise!==undefined?row.noise:0.08;
+    const cols=Math.floor(BW/3);
+    for(let cx=0;cx<cols;cx++){
+      const bx=left+cx*3;
+      const n=srnd(row.t*7.1+cx*1.7);
+      const lvl=n*baseNoise*1.6;
+      if(lvl>0.02){const g=Math.floor(40+lvl*340);
+        ctx.fillStyle=`rgba(26,${Math.min(255,g)},120,${0.10+lvl*0.5})`;
+        ctx.fillRect(bx,y,3,Math.max(2,rowH));}
+    }
+    // contact traces (bright, head-relative X)
+    for(const ln of (row.lines||[])){
+      const x=absToX(ln.bearing);
+      const isThreat=ln.kind==='torp';
+      const isOwnTorp=ln.kind==='own-torp';
+      const inten=ln.intensity;
+      const rad=(isHF?6:7)*inten+3;
+      let col,bright;
+      if(isThreat){col='232,68,58';bright='255,170,160';}
+      else if(isOwnTorp){col='255,210,74';bright='255,245,190';}
+      else {col='40,255,150';bright='210,255,225';} // enemy sub = bright green
+      const g=ctx.createRadialGradient(x,y+rowH/2,0,x,y+rowH/2,rad+5);
+      g.addColorStop(0,`rgba(${bright},${0.75+0.25*inten})`);
+      g.addColorStop(0.5,`rgba(${col},${0.5*inten+0.25})`);
+      g.addColorStop(1,`rgba(${col},0)`);
+      ctx.fillStyle=g;ctx.fillRect(x-rad-3,y-1,2*(rad+3),rowH+2);
+      // hot core
+      ctx.fillStyle=`rgba(${bright},${0.85+0.15*inten})`;ctx.fillRect(x-1.4,y,2.8,Math.max(2,rowH));
+    }
+  });
+  // --- axes overlay (relative bearing: -180 .. 0 .. +180, with 0 = own heading) ---
+  ctx.strokeStyle='rgba(26,90,60,0.28)';ctx.fillStyle='#4a8a6a';ctx.font='8px monospace';ctx.lineWidth=1;
+  for(let rel=-180;rel<=180;rel+=30){const x=relToX(rel);
+    ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.globalAlpha=0.5;ctx.stroke();ctx.globalAlpha=1;
+    if(rel%60===0){const lbl=rel===0?'AHD':(rel<0?'P'+Math.abs(rel):'S'+rel);ctx.fillText(lbl,x-9,h-2);}}
+  // time stamps
+  ctx.fillStyle='#4a8a6a';
+  for(let tt=Math.floor(tMax);tt>=Math.max(0,tMax-tWin);tt-=4){
+    const y=top+(1-(tt-(tMax-tWin))/tWin)*(bottom-top);
+    const mm=String(Math.floor(tt/60)).padStart(2,'0'),ss=String(Math.round(tt)%60).padStart(2,'0');
+    ctx.fillText(`${mm}:${ss}`,2,y+3);}
+  // own-ship heading marker — fixed at CENTER (relative bearing 0 = dead ahead)
+  const hx=relToX(0);
+  ctx.strokeStyle='rgba(74,208,255,0.95)';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.moveTo(hx,top);ctx.lineTo(hx,bottom);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#4ad0ff';ctx.fillText('AHEAD '+String(Math.round(G.own.course)).padStart(3,'0'),hx+3,top+8);
+  ctx.fillStyle='#6a9a80';ctx.fillText('NOW',left+2,top+8);
+  // GHOST SOLUTION bearing-trace overlay (sphere only)
+  if(!isHF && G.solMode==='solution' && G.obs.length>=2){
+    const tr=solToTrack(G.sol);
+    ctx.strokeStyle='rgba(255,210,74,0.85)';ctx.lineWidth=1.6;ctx.setLineDash([4,3]);
+    ctx.beginPath();let started=false;
+    for(let tt=Math.max(0,tMax-tWin);tt<=tMax;tt+=0.5){
+      const op=ownPosAt(tt); if(!op)continue;
+      const sp=targetPosAt(tr,tt);
+      const pb=(bearingOf(op.x,op.y,sp.x,sp.y)+360)%360;
+      const x=absToX(pb), y=top+(1-(tt-(tMax-tWin))/tWin)*(bottom-top);
+      if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+    }
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#ffd24a';ctx.fillText('SOL',right-22,bottom-4);
+  }
+}
+/* own position at past time tt, from recorded track (for ghost bearing overlay) */
+function ownPosAt(tt){
+  const tr=G.ownTrack;if(!tr.length)return null;
+  if(tt<=tr[0].t)return tr[0];if(tt>=tr[tr.length-1].t)return {x:G.own.x,y:G.own.y};
+  let i=0;while(i<tr.length-1&&tr[i+1].t<tt)i++;
+  const a=tr[i],b=tr[i+1],u=(tt-a.t)/Math.max(1e-6,b.t-a.t);
+  return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u};
+}
+
+/* ---------- interaction ---------- */
+let dragMode=null,dragStart=null;
+function onDown(e){
+  const r=mapC.getBoundingClientRect();const px=e.clientX-r.left,py=e.clientY-r.top;
+  // solution handle first
+  if(G&&G._handle&&Math.hypot(px-G._handle[0],py-G._handle[1])<22){dragMode='handle';return;}
+  // track dots (adjustable)
+  if(G&&G._dotHandles){for(const [dx,dy,i] of G._dotHandles){
+    if(Math.hypot(px-dx,py-dy)<10){dragMode='dot';G._selDot=i;render();return;}}}
+  dragMode='pan';dragStart={px,py,cx:view.cx,cy:view.cy};mapC.classList.add('grabbing');
+}
+function onMove(e){
+  if(!dragMode)return;
+  const r=mapC.getBoundingClientRect();const px=e.clientX-r.left,py=e.clientY-r.top;
+  if(dragMode==='handle'){const [wx,wy]=s2w(px,py);const last=G.obs[G.obs.length-1];
+    G.sol.rng=Math.max(300,Math.hypot(wx-last.x,wy-last.y));syncSol();fit();render();}
+  else if(dragMode==='dot'&&G._selDot!=null){
+    // adjust this observation's bearing by where you drag (re-aim the bearing line from its own-ship point)
+    const o=G.obs[G._selDot];const [wx,wy]=s2w(px,py);
+    o.bearing=bearingOf(o.x,o.y,wx,wy);
+    fit();render();renderSonar();}
+  else if(dragMode==='pan'){view.cx=dragStart.cx-(px-dragStart.px)/view.scale;view.cy=dragStart.cy+(py-dragStart.py)/view.scale;render();}
+}
+function onUp(){dragMode=null;mapC.classList.remove('grabbing');}
+function onWheel(e){e.preventDefault();const f=e.deltaY<0?1.12:0.89;
+  const r=mapC.getBoundingClientRect();const px=e.clientX-r.left,py=e.clientY-r.top;
+  const [wx,wy]=s2w(px,py);view.scale*=f;
+  // zoom toward cursor
+  view.cx=wx-(px-W/2)/view.scale;view.cy=wy+(py-H/2)/view.scale;render();}
+
+/* ---------- wire ---------- */
+window.addEventListener('load',()=>{
+  mapC=document.getElementById('scope');mapX=mapC.getContext('2d');
+  sphereC=document.getElementById('sphereWf');sphereX=sphereC.getContext('2d');
+  hfC=document.getElementById('hfWf');hfX=hfC.getContext('2d');
+  // title: receive orders -> intro -> start
+  document.getElementById('startBtn').onclick=showIntro;
+  document.getElementById('introGo').onclick=start;
+  document.getElementById('againBtn').onclick=()=>{document.getElementById('result').classList.add('hidden');document.getElementById('title').classList.remove('hidden');};
+  document.getElementById('aarBtn').onclick=openAAR;
+  document.getElementById('aarExit').onclick=closeAAR;
+  document.getElementById('aarPaper').onclick=openPaper;
+  document.getElementById('paperClose').onclick=closePaper;
+  document.getElementById('aarPlay').onclick=aarTogglePlay;
+  document.getElementById('aarScrub').oninput=e=>aarScrubTo(+e.target.value);
+  document.getElementById('advanceBtn').onclick=()=>advance(stepMin);
+  document.getElementById('auto5Btn').onclick=()=>advance(10);
+  document.getElementById('snapBtn').onclick=snap;
+  document.getElementById('fireSolBtn').onclick=fireOnSolution;
+  document.getElementById('fireBrgBtn').onclick=fireOnBearing;
+  document.getElementById('decoyBtn').onclick=deployDecoy;
+  document.getElementById('noiseBtn').onclick=deployNoise;
+  document.getElementById('rtbBtn').onclick=returnToBase;
+  // difficulty selector
+  document.querySelectorAll('#difficulty .d').forEach(d=>d.onclick=()=>{
+    difficulty=d.dataset.d;document.querySelectorAll('#difficulty .d').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');});
+  // step-jump toggle
+  document.querySelectorAll('#stepToggle .stp').forEach(s=>s.onclick=()=>{stepMin=+s.dataset.s;updateStepUI();});
+  // rudder mode toggle
+  document.querySelectorAll('#rudderMode .rm').forEach(b=>b.onclick=()=>setRudderMode(b.dataset.m));
+  // fire-mode toggle
+  document.querySelectorAll('#modeToggle .mt').forEach(b=>b.onclick=()=>setSolMode(b.dataset.mode));
+  // dials
+  wireDial('courseDial','courseSvg',v=>{G.cmd.course=(v+360)%360;G._manualRudder=false;syncRudderUI&&syncRudderUI();},{wrap:true});
+  document.querySelectorAll('#rudder .rudder-seg').forEach(s=>s.onclick=()=>setRudder(parseInt(s.dataset.r)));
+  // solution sliders
+  document.getElementById('rngS').oninput=e=>{G.sol.rng=+e.target.value;syncSol();fit();render();renderSonar();};
+  document.getElementById('crsS').oninput=e=>{G.sol.course=+e.target.value;syncSol();fit();render();renderSonar();};
+  document.getElementById('spdS').oninput=e=>{G.sol.speedKn=+e.target.value;syncSol();fit();render();renderSonar();};
+  // bearing slider
+  document.getElementById('brgRange').oninput=e=>{document.getElementById('brgInput').value=e.target.value;
+    document.getElementById('brgRangeV').textContent=String(e.target.value).padStart(3,'0')+'°';if(G)render();};
+  // map controls
+  mapC.addEventListener('pointerdown',onDown);
+  mapC.addEventListener('pointermove',onMove);
+  window.addEventListener('pointerup',onUp);
+  mapC.addEventListener('wheel',onWheel,{passive:false});
+  document.getElementById('zoomIn').onclick=()=>{view.scale*=1.2;render();};
+  document.getElementById('zoomOut').onclick=()=>{view.scale*=0.83;render();};
+  document.getElementById('recenter').onclick=()=>{autoView();render();};
+  window.addEventListener('resize',()=>{if(G){resize();render();renderSonar();}
+    if(!document.getElementById('aar').classList.contains('hidden'))aarResize();});
+});
+
+function setSolMode(mode){
+  G && (G.solMode=mode);
+  document.querySelectorAll('#modeToggle .mt').forEach(b=>b.classList.toggle('sel',b.dataset.mode===mode));
+  document.getElementById('solPanel').style.display=mode==='solution'?'':'none';
+  document.getElementById('brgPanel').style.display=mode==='bearing'?'':'none';
+  if(G){render();renderSonar();}
+}
+
+/* INTRO: typed-out naval message */
+function showIntro(){
+  document.getElementById('title').classList.add('hidden');
+  const intro=document.getElementById('intro');intro.classList.remove('hidden');
+  const boat=BOAT;
+  const brief=['1. UNIDENTIFIED SUBMARINE IN YOUR PATROL BOX.','2. NO FRIENDLIES ASSIGNED — THE CONTACT IS HOSTILE.','3. LOCALIZE, TRACK, AND DESTROY. WEAPONS FREE.'];
+  const lines=['FM: COMSUBPAC','TO: '+boat.name+' ('+boat.hull+')','CLAS: TOP SECRET // '+DIFF[difficulty].name,'','SUBMARINE vs SUBMARINE',...brief,'','// ACKNOWLEDGE AND EXECUTE //'];
+  const body=document.getElementById('introBody');body.textContent='';
+  const go=document.getElementById('introGo');go.style.opacity='0';
+  let li=0,ci=0;
+  function type(){
+    if(li>=lines.length){go.style.opacity='1';return;}
+    const line=lines[li];
+    if(ci<=line.length){body.textContent=lines.slice(0,li).join('\n')+(li>0?'\n':'')+line.slice(0,ci)+'▌';ci++;setTimeout(type,12);}
+    else{body.textContent=lines.slice(0,li+1).join('\n');li++;ci=0;setTimeout(type,line===''?40:140);}
+  }
+  type();
+}
+</script></body></html>
